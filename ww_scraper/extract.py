@@ -214,8 +214,27 @@ def _share_block(n) -> bool:
 
 
 class _MD:
-    def __init__(self, base):
+    def __init__(self, base, content=None, bare_fallback=False):
         self.base = base
+        self.content = content
+        self.bare_fallback = bare_fallback
+        self.sizes = _text_sizes(content) if content is not None else {}
+        self.total = self.sizes.get(id(content), (0, 0, False))[0] if content is not None else 0
+
+    def furniture(self, n) -> bool:
+        """A block the reader skips: named or marked as one, never the content element
+        itself, one that holds the page's h1, or one that holds most of the text."""
+        if n is self.content or not self.sizes:
+            return False
+        if self.bare_fallback and _bare_link_list(n):
+            return True
+        kind = _furniture_name(n)
+        if not kind:
+            return False
+        chars, links, h1 = self.sizes.get(id(n), (0, 0, False))
+        if h1 or chars * 2 > self.total:
+            return False
+        return kind == "strong" or links * 2 >= chars
 
     def inline(self, node, pre=False) -> str:
         out = []
@@ -232,7 +251,7 @@ class _MD:
             return ""
         if t == "header" and not _inside(n, ("article", "main")):
             return ""
-        if _share_block(n):
+        if _share_block(n) or self.furniture(n):
             return ""
         if t in ("h1", "h2", "h3", "h4", "h5", "h6"):
             txt = self.inline(n).strip()
@@ -333,6 +352,89 @@ class _MD:
         return "\n".join(out)
 
 
+# Page furniture named in class or id. A name counts when it is a whole class/id token or
+# the first or last part of one split on "-" and "_": "sidebar", "cookie-notice",
+# "yarpp-related" and "comments-area" count, "content-sidebar-wrap" (a theme's wrapper around
+# content and sidebar) does not.
+_FURNITURE = frozenset((
+    "sidebar", "widget", "widgets", "cookie", "cookies", "consent", "gdpr", "newsletter",
+    "subscribe", "subscription", "comments", "comment", "respond", "related", "breadcrumb",
+    "breadcrumbs", "advert", "advertisement", "ad", "ads", "sponsored", "promo", "popup",
+    "modal", "social", "navbar", "nav", "navigation", "footer", "masthead", "pagination",
+    "pager", "skip"))
+_FURNITURE_TOKENS = frozenset(("header", "site-header", "global-header"))
+# "menu" names a navigation menu and a restaurant's menu alike: only a block mostly made of
+# links counts
+_LINKY_NAMES = frozenset(("menu",))
+_FURNITURE_ROLES = frozenset(("navigation", "banner", "contentinfo", "complementary", "search",
+                              "dialog", "alertdialog", "menubar", "toolbar"))
+_NAME_SPLIT = re.compile(r"[-_]+")
+
+
+def _furniture_name(n) -> str:
+    """'strong', 'linky' or '' for an element's role, class and id."""
+    a = n.attrs
+    if (a.get("role") or "").strip().lower() in _FURNITURE_ROLES:
+        return "strong"
+    kind = ""
+    for tok in f"{a.get('class', '')} {a.get('id', '')}".lower().split()[:20]:
+        if tok in _FURNITURE_TOKENS:
+            return "strong"
+        parts = [p for p in _NAME_SPLIT.split(tok) if p]
+        if not parts:
+            continue
+        ends = {parts[0], parts[-1]}
+        if ends & _FURNITURE:
+            return "strong"
+        if ends & _LINKY_NAMES:
+            kind = "linky"
+    return kind
+
+
+def _text_sizes(root) -> dict:
+    """id(element) -> (characters of text, characters of link text, holds an h1), in one
+    pass, so checking every element stays linear on any page."""
+    sizes, stack = {}, [(root, False)]
+    while stack:
+        node, done = stack.pop()
+        if not done:
+            stack.append((node, True))
+            stack.extend((c, False) for c in node.children if isinstance(c, Node))
+            continue
+        chars = links = 0
+        h1 = node.tag == "h1"
+        for c in node.children:
+            if isinstance(c, str):
+                k = len(c.strip())
+                chars += k
+                if node.tag == "a":
+                    links += k
+            else:
+                cc, cl, ch = sizes[id(c)]
+                chars += cc
+                links += cc if node.tag == "a" else cl
+                h1 = h1 or ch
+        sizes[id(node)] = (chars, links, h1)
+    return sizes
+
+
+def _bare_link_list(n) -> bool:
+    """A ul/ol of four or more items, each nothing but one link: a menu written without a
+    name. Used only on pages with no <main> or <article>."""
+    if n.tag not in ("ul", "ol"):
+        return False
+    items = [c for c in n.children if isinstance(c, Node)]
+    if len(items) < 4:
+        return False
+    for li in items:
+        kids = [c for c in li.children if isinstance(c, Node) or c.strip()]
+        if li.tag != "li" or len(kids) != 1 or not isinstance(kids[0], Node) or kids[0].tag != "a":
+            return False
+        if kids[0].find(lambda x: x.tag == "img") is not None:
+            return False
+    return True
+
+
 def _inside(n, tags) -> bool:
     p = n.parent
     while p is not None:
@@ -408,8 +510,8 @@ def main_content(root: Node) -> Node:
 
 
 def to_markdown(root: Node, base_url: str) -> str:
-    md = _MD(base_url)
     node = main_content(root)
+    md = _MD(base_url, node, bare_fallback=node.tag in ("body", "#root"))
     return _tidy(md.node(node, 0) if node.tag != "#root" else md.blocks(node, 0))
 
 

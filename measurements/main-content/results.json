@@ -1,0 +1,223 @@
+{
+  "perLayout": 25,
+  "seed": 2026,
+  "date": "2026-11-28",
+  "results": {
+    "ww-scraper 0.10.0": {
+      "semantic": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "div-layout": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.92,
+        "f1": 0.9584,
+        "noisePerPage": 47.9
+      },
+      "div-banners": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.8378,
+        "f1": 0.9117,
+        "noisePerPage": 100.7
+      },
+      "main-sidebar": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9689,
+        "f1": 0.9842,
+        "noisePerPage": 18.0
+      },
+      "comments": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.7717,
+        "f1": 0.8712,
+        "noisePerPage": 148.3
+      },
+      "related": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9157,
+        "f1": 0.956,
+        "noisePerPage": 53.0
+      },
+      "breadcrumbs": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9945,
+        "f1": 0.9972,
+        "noisePerPage": 3.0
+      },
+      "aria-roles": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9202,
+        "f1": 0.9585,
+        "noisePerPage": 45.5
+      },
+      "grid-unnamed": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9383,
+        "f1": 0.9682,
+        "noisePerPage": 35.0
+      },
+      "all": {
+        "pages": 225,
+        "recall": 1.0,
+        "precision": 0.9145,
+        "f1": 0.9554,
+        "noisePerPage": 50.2
+      }
+    },
+    "ww-scraper unreleased": {
+      "semantic": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "div-layout": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "div-banners": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "main-sidebar": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "comments": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "related": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "breadcrumbs": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "aria-roles": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "grid-unnamed": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 0.9944,
+        "f1": 0.9972,
+        "noisePerPage": 3.0
+      },
+      "all": {
+        "pages": 225,
+        "recall": 1.0,
+        "precision": 0.9994,
+        "f1": 0.9997,
+        "noisePerPage": 0.3
+      }
+    },
+    "trafilatura 2.4.0": {
+      "semantic": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "div-layout": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "div-banners": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "main-sidebar": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "comments": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "related": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "breadcrumbs": {
+        "pages": 25,
+        "recall": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "noisePerPage": 0.0
+      },
+      "aria-roles": {
+        "pages": 25,
+        "recall": 0.9892,
+        "precision": 0.9638,
+        "f1": 0.9764,
+        "noisePerPage": 19.5
+      },
+      "grid-unnamed": {
+        "pages": 25,
+        "recall": 0.9892,
+        "precision": 0.9989,
+        "f1": 0.994,
+        "noisePerPage": 0.6
+      },
+      "all": {
+        "pages": 225,
+        "recall": 0.9977,
+        "precision": 0.9959,
+        "f1": 0.9968,
+        "noisePerPage": 2.2
+      }
+    }
+  }
+}

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Main content leaves out page furniture. A block named or marked as a sidebar, widget,
+  cookie or consent bar, newsletter box, comment thread, related posts, breadcrumbs, pager,
+  ad or navigation (class or id, as a whole token or its first or last part; ARIA roles
+  `navigation`, `banner`, `contentinfo`, `complementary` and others) is not in the Markdown.
+  A block named `menu` goes only when it is mostly links, so a restaurant's menu stays. On
+  pages with no `<main>` or `<article>`, lists of four or more items that are each one bare
+  link go too. A named block that holds the page's `h1` or more than half of the text is
+  kept, so a theme wrapper such as `content-sidebar-wrap` cannot take the article with it.
+  [`measurements/main-content`](measurements/main-content/README.md): on 225 generated pages
+  in nine layouts, precision went from 91.5% to 99.9% and boilerplate from 50.2 to 0.3 words
+  per page, recall stayed 100% (trafilatura 2.4.0 on the same pages: 99.6%, 2.2 words,
+  99.8% recall). Extraction takes 0.87 ms per page instead of 1.03 ms.
+
 ## 0.10.0 (2026-11-28)
 
 - `SECURITY.md`: how to report a vulnerability privately and what is in scope (SSRF,
