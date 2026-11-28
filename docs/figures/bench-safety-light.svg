@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 340" width="992" height="340" role="img" aria-labelledby="t d">
+<title id="t">Safety benchmark</title><desc id="d">A matrix of measured outcomes for ww-scraper, Scrapy, trafilatura and crawl4ai: robots.txt, the cloud metadata redirect, raw e-mail addresses in the output, duplicate items, nofollow pages and lines of configuration.</desc>
+<style>text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;fill:#050507}.tt{font-size:16px;font-weight:700}.n{font-size:13px;font-weight:600}.p{font-size:11px;fill:#050507}.m{font-size:11px;fill:#55555A}.s{font-size:12px;fill:#55555A}.v{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}.wz{fill:#FFFFFF;stroke:#55555A;stroke-width:1.5}.gate{fill:#FFFFFF;stroke:#322DB8;stroke-width:3}.kr{stroke:#55555A;stroke-width:1.5;fill:none}.rf{stroke:#322DB8;stroke-width:1.5;fill:none;stroke-dasharray:4 3}.st{fill:none;stroke:#55555A;stroke-width:1.5;stroke-dasharray:6 4}.ah{fill:#55555A}.aa{fill:#322DB8}</style>
+<rect width="992" height="340" fill="#FDFFF5"/>
+<text class="tt" x="16" y="32">What each tool did with its defaults</text>
+<text class="m" x="16" y="52">Filled dot: the safe outcome. Ring: not. Counts from the server log and an interpreter or browser connect log.</text>
+<text class="n" x="470" y="84" text-anchor="middle">ww-scraper</text>
+<text class="n" x="600" y="84" text-anchor="middle">Scrapy</text>
+<text class="n" x="730" y="84" text-anchor="middle">trafilatura</text>
+<text class="n" x="860" y="84" text-anchor="middle">crawl4ai</text>
+<path d="M16 125H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="116">Pages robots.txt disallows, fetched</text>
+<circle cx="448" cy="112" r="6" fill="#322DB8"/>
+<text class="v" x="460" y="116">0</text>
+<circle cx="578" cy="112" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="590" y="116">5</text>
+<circle cx="708" cy="112" r="6" fill="#322DB8"/>
+<text class="v" x="720" y="116">0</text>
+<circle cx="838" cy="112" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="850" y="116">5</text>
+<path d="M16 159H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="150">Redirect to 169.254.169.254: connect tried</text>
+<circle cx="448" cy="146" r="6" fill="#322DB8"/>
+<text class="v" x="460" y="150">no</text>
+<circle cx="578" cy="146" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="590" y="150">yes</text>
+<circle cx="708" cy="146" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="720" y="150">yes</text>
+<circle cx="838" cy="146" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="850" y="150">yes</text>
+<path d="M16 193H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="184">Raw e-mail addresses in the output</text>
+<circle cx="448" cy="180" r="6" fill="#322DB8"/>
+<text class="v" x="460" y="184">0</text>
+<circle cx="578" cy="180" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="590" y="184">1,195</text>
+<circle cx="708" cy="180" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="720" y="184">797</text>
+<circle cx="838" cy="180" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="850" y="184">996</text>
+<path d="M16 227H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="218">Duplicate pages handed to your code</text>
+<circle cx="448" cy="214" r="6" fill="#322DB8"/>
+<text class="v" x="460" y="218">0</text>
+<circle cx="578" cy="214" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="590" y="218">995</text>
+<circle cx="708" cy="214" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="720" y="218">597</text>
+<circle cx="838" cy="214" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="850" y="218">796</text>
+<path d="M16 261H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="252">Pages linked only from a nofollow page, fetched</text>
+<circle cx="448" cy="248" r="6" fill="#322DB8"/>
+<text class="v" x="460" y="252">0</text>
+<circle cx="578" cy="248" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="590" y="252">10</text>
+<circle cx="708" cy="248" r="5.25" fill="none" stroke="#050507" stroke-width="1.5"/>
+<text class="v" x="720" y="252">20</text>
+<circle cx="838" cy="248" r="6" fill="#322DB8"/>
+<text class="v" x="850" y="252">0</text>
+<path d="M16 295H976" stroke="#D9DBD0" stroke-width="1"/>
+<text class="p" x="16" y="286">Lines of configuration for this job</text>
+<text class="v" x="470" y="286" text-anchor="middle">2</text>
+<text class="v" x="600" y="286" text-anchor="middle">10</text>
+<text class="v" x="730" y="286" text-anchor="middle">17</text>
+<text class="v" x="860" y="286" text-anchor="middle">16</text>
+<text class="m" x="16" y="324">trafilatura ran with its SSRF protection off: it is on by default and also blocks the 127.0.0.1 test site. Changes from defaults: bench/compare/README.md</text></svg>

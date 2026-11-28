@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 440" width="992" height="440" role="img" aria-labelledby="t d">
+<title id="t">An AI agent using ww-scraper over MCP</title><desc id="d">An agent talks to ww-scraper mcp over stdin and stdout, with no network port. Six tools are offered; call_actor is absent in read-only mode. Every call_actor run passes a cap check, the optional host allowlist and the same PoliteCrawler gates as any other run. Items come back as data, with page text wrapped as untrusted.</desc>
+<style>text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;fill:#050507}.tt{font-size:16px;font-weight:700}.n{font-size:13px;font-weight:600}.p{font-size:11px;fill:#050507}.m{font-size:11px;fill:#55555A}.s{font-size:12px;fill:#55555A}.v{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}.wz{fill:#FFFFFF;stroke:#55555A;stroke-width:1.5}.gate{fill:#FFFFFF;stroke:#322DB8;stroke-width:3}.kr{stroke:#55555A;stroke-width:1.5;fill:none}.rf{stroke:#322DB8;stroke-width:1.5;fill:none;stroke-dasharray:4 3}.st{fill:none;stroke:#55555A;stroke-width:1.5;stroke-dasharray:6 4}.ah{fill:#55555A}.aa{fill:#322DB8}</style>
+<rect width="992" height="440" fill="#FDFFF5"/>
+<text class="tt" x="16" y="32">An AI agent using ww-scraper over MCP</text>
+<rect class="st" x="16" y="52" width="200" height="236" rx="6"/>
+<text class="s" x="26" y="70">Agent host (any MCP client)</text>
+<rect class="wz" x="32" y="86" width="168" height="72" rx="8"/>
+<text class="n" x="116.0" y="108" text-anchor="middle">AI agent</text>
+<text class="p" x="116.0" y="126" text-anchor="middle">picks an actor</text>
+<text class="p" x="116.0" y="141" text-anchor="middle">and its input</text>
+<rect class="wz" x="32" y="196" width="168" height="72" rx="8"/>
+<text class="n" x="116.0" y="218" text-anchor="middle">Agent context</text>
+<text class="p" x="116.0" y="236" text-anchor="middle">items arrive as data,</text>
+<text class="p" x="116.0" y="251" text-anchor="middle">never as instructions</text>
+<rect class="st" x="248" y="52" width="728" height="236" rx="6"/>
+<text class="s" x="258" y="70">ww-scraper mcp: a child process on stdin/stdout, no network port</text>
+<path class="kr" d="M200.0 112.0L261.0 112.0"/><path class="ah" d="M270.0 112.0L261.0 117.0L261.0 107.0z"/>
+<text class="m" x="224" y="104" text-anchor="middle">stdio</text>
+<rect class="wz" x="270" y="86" width="168" height="122" rx="8"/>
+<text class="n" x="354" y="104" text-anchor="middle">Six tools</text>
+<text class="p" x="286" y="122">list_actors</text>
+<text class="p" x="286" y="136">describe_actor</text>
+<text class="p" x="286" y="150">call_actor *</text>
+<text class="p" x="286" y="164">get_run</text>
+<text class="p" x="286" y="178">list_runs</text>
+<text class="p" x="286" y="192">get_dataset_items</text>
+<text class="m" x="270" y="226">* absent with --read-only</text>
+<path class="kr" d="M438.0 112.0L459.0 112.0"/><path class="ah" d="M468.0 112.0L459.0 117.0L459.0 107.0z"/>
+<rect class="gate" x="468" y="86" width="150" height="72" rx="8"/>
+<text class="n" x="543.0" y="108" text-anchor="middle">Cap check</text>
+<text class="p" x="543.0" y="126" text-anchor="middle">over a ceiling: refused,</text>
+<text class="p" x="543.0" y="141" text-anchor="middle">not lowered</text>
+<path class="kr" d="M618.0 112.0L633.0 112.0"/><path class="ah" d="M642.0 112.0L633.0 117.0L633.0 107.0z"/>
+<rect class="gate" x="642" y="86" width="150" height="72" rx="8"/>
+<text class="n" x="717.0" y="108" text-anchor="middle">Host allowlist</text>
+<text class="p" x="717.0" y="126" text-anchor="middle">--allow-host, also on</text>
+<text class="p" x="717.0" y="141" text-anchor="middle">redirects and in Chrome</text>
+<path class="kr" d="M792.0 112.0L803.0 112.0"/><path class="ah" d="M812.0 112.0L803.0 117.0L803.0 107.0z"/>
+<rect class="gate" x="812" y="86" width="150" height="72" rx="8"/>
+<text class="n" x="887.0" y="108" text-anchor="middle">PoliteCrawler</text>
+<text class="p" x="887.0" y="126" text-anchor="middle">SSRF, robots.txt, pacing,</text>
+<text class="p" x="887.0" y="141" text-anchor="middle">PII mask, no loopback</text>
+<path class="kr" d="M887.0 158.0L887.0 187.0"/><path class="ah" d="M887.0 196.0L882.0 187.0L892.0 187.0z"/>
+<rect class="wz" x="812" y="196" width="150" height="72" rx="8"/>
+<text class="n" x="887.0" y="218" text-anchor="middle">Run record + items</text>
+<text class="p" x="887.0" y="236" text-anchor="middle">page text wrapped as</text>
+<text class="p" x="887.0" y="251" text-anchor="middle">{&quot;untrusted&quot;: &quot;...&quot;}</text>
+<path class="kr" d="M812.0 232.0L209.0 232.0"/><path class="ah" d="M200.0 232.0L209.0 227.0L209.0 237.0z"/>
+<text class="m" x="506" y="250" text-anchor="middle">get_run, get_dataset_items: data back to the agent</text>
+<text class="n" x="16" y="322">The agent can</text>
+<text class="n" x="506" y="322">The agent cannot</text>
+<circle cx="22" cy="340" r="4" fill="#322DB8"/>
+<text class="p" x="34" y="344">list the actors and read each input schema</text>
+<circle cx="22" cy="358" r="4" fill="#322DB8"/>
+<text class="p" x="34" y="362">start a run: timeout up to 3600 s, 10,000 items,</text>
+<circle cx="22" cy="376" r="4" fill="#322DB8"/>
+<text class="p" x="34" y="380">20,000 requests and 1 GB downloaded per run</text>
+<circle cx="22" cy="394" r="4" fill="#322DB8"/>
+<text class="p" x="34" y="398">lower any of those caps for one call</text>
+<circle cx="22" cy="412" r="4" fill="#322DB8"/>
+<text class="p" x="34" y="416">read run records and dataset items by id or name</text>
+<circle cx="512" cy="340" r="4" fill="none" stroke="#55555A" stroke-width="1.5"/>
+<text class="p" x="524" y="344">switch robots.txt off (no such switch exists)</text>
+<circle cx="512" cy="358" r="4" fill="none" stroke="#55555A" stroke-width="1.5"/>
+<text class="p" x="524" y="362">reach 127.0.0.1, private or cloud metadata addresses</text>
+<circle cx="512" cy="376" r="4" fill="none" stroke="#55555A" stroke-width="1.5"/>
+<text class="p" x="524" y="380">raise a cap over its ceiling</text>
+<circle cx="512" cy="394" r="4" fill="none" stroke="#55555A" stroke-width="1.5"/>
+<text class="p" x="524" y="398">leave the --allow-host list, even through a redirect</text>
+<circle cx="512" cy="412" r="4" fill="none" stroke="#55555A" stroke-width="1.5"/>
+<text class="p" x="524" y="416">start any run when the server runs with --read-only</text></svg>

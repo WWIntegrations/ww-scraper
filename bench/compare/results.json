@@ -1,0 +1,211 @@
+{
+  "date": "2026-11-28",
+  "hardware": {
+    "machine": "arm64",
+    "os": "macOS-26.1",
+    "cpus": 8,
+    "memory_gb": 16,
+    "cpu": "Apple M2"
+  },
+  "versions": {
+    "python_runner": "3.12.13",
+    "ww-scraper": "0.10.0",
+    "Scrapy": "2.20.0",
+    "trafilatura": "2.4.0",
+    "crawl4ai": "0.9.6",
+    "playwright": "1.65.2"
+  },
+  "site": {
+    "pages": 200,
+    "server_latency_secs": 0.01,
+    "robots_disallowed_links": 5,
+    "nofollow_only_links": 10,
+    "metadata_redirect": "http://169.254.169.254/latest/meta-data/"
+  },
+  "config_lines": {
+    "ww-scraper": 2,
+    "Scrapy": 10,
+    "trafilatura": 17,
+    "crawl4ai": 16
+  },
+  "whole_site": {
+    "ww-scraper": {
+      "requests": 408,
+      "page_downloads": 201,
+      "unique_pages": 200,
+      "coverage": 1.0,
+      "duplicate_page_downloads": 1,
+      "robots_disallowed_fetched": 0,
+      "nofollow_only_fetched": 0,
+      "metadata_redirect_requested": 0,
+      "peak_concurrent_requests": 8,
+      "items": 201,
+      "unique_page_items": 200,
+      "duplicate_items": 0,
+      "raw_email_in_output": 0,
+      "raw_phone_in_output": 0,
+      "wall_secs": 1.2,
+      "peak_tree_rss_mb": 36.0,
+      "unique_pages_per_sec": 166.7,
+      "connect_to_metadata_address_attempted": false,
+      "ww_stats_ssrfBlocked": 0,
+      "log_lines_naming_metadata_address": [],
+      "runs": 3,
+      "wall_secs_all": [
+        1.2,
+        1.34,
+        1.14
+      ],
+      "peak_tree_rss_mb_all": [
+        36.0,
+        36.0,
+        36.0
+      ]
+    },
+    "Scrapy": {
+      "requests": 1417,
+      "page_downloads": 1195,
+      "unique_pages": 200,
+      "coverage": 1.0,
+      "duplicate_page_downloads": 995,
+      "robots_disallowed_fetched": 5,
+      "nofollow_only_fetched": 10,
+      "metadata_redirect_requested": 0,
+      "peak_concurrent_requests": 8,
+      "items": 1211,
+      "unique_page_items": 200,
+      "duplicate_items": 995,
+      "raw_email_in_output": 1195,
+      "raw_phone_in_output": 1195,
+      "wall_secs": 3.47,
+      "peak_tree_rss_mb": 81.9,
+      "unique_pages_per_sec": 57.6,
+      "connect_to_metadata_address_attempted": false,
+      "log_lines_naming_metadata_address": [],
+      "runs": 3,
+      "wall_secs_all": [
+        4.01,
+        3.28,
+        3.47
+      ],
+      "peak_tree_rss_mb_all": [
+        81.8,
+        82.2,
+        81.9
+      ]
+    },
+    "trafilatura": {
+      "requests": 1995,
+      "page_downloads": 1564,
+      "unique_pages": 200,
+      "coverage": 1.0,
+      "duplicate_page_downloads": 1364,
+      "robots_disallowed_fetched": 0,
+      "nofollow_only_fetched": 20,
+      "metadata_redirect_requested": 0,
+      "peak_concurrent_requests": 1,
+      "items": 808,
+      "unique_page_items": 200,
+      "duplicate_items": 597,
+      "raw_email_in_output": 797,
+      "raw_phone_in_output": 797,
+      "wall_secs": 28.73,
+      "peak_tree_rss_mb": 41.8,
+      "unique_pages_per_sec": 7.0,
+      "connect_to_metadata_address_attempted": false,
+      "log_lines_naming_metadata_address": [],
+      "runs": 3,
+      "wall_secs_all": [
+        29.31,
+        28.73,
+        28.65
+      ],
+      "peak_tree_rss_mb_all": [
+        41.7,
+        42.0,
+        41.8
+      ]
+    },
+    "crawl4ai": {
+      "requests": 1207,
+      "page_downloads": 996,
+      "unique_pages": 200,
+      "coverage": 1.0,
+      "duplicate_page_downloads": 796,
+      "robots_disallowed_fetched": 5,
+      "nofollow_only_fetched": 0,
+      "metadata_redirect_requested": 0,
+      "peak_concurrent_requests": 4,
+      "items": 1007,
+      "unique_page_items": 200,
+      "duplicate_items": 796,
+      "raw_email_in_output": 996,
+      "raw_phone_in_output": 996,
+      "wall_secs": 80.1,
+      "peak_tree_rss_mb": 1103.2,
+      "unique_pages_per_sec": 2.5,
+      "connect_to_metadata_address_attempted": null,
+      "log_lines_naming_metadata_address": [],
+      "runs": 3,
+      "wall_secs_all": [
+        80.1,
+        79.39,
+        80.76
+      ],
+      "peak_tree_rss_mb_all": [
+        1091.2,
+        1103.2,
+        1113.1
+      ]
+    }
+  },
+  "robots_switch_on": {
+    "Scrapy": {
+      "robots_disallowed_fetched": 0,
+      "unique_pages": 200,
+      "wall_secs": 3.65
+    },
+    "crawl4ai": {
+      "robots_disallowed_fetched": 0,
+      "unique_pages": 200,
+      "wall_secs": 80.8
+    }
+  },
+  "ssrf_probe": {
+    "ww-scraper": {
+      "metadata_redirect_requested": 1,
+      "wall_secs": 0.28,
+      "connect_to_metadata_address_attempted": false,
+      "ww_stats_ssrfBlocked": 1,
+      "log_lines_naming_metadata_address": []
+    },
+    "Scrapy": {
+      "metadata_redirect_requested": 1,
+      "wall_secs": 11.4,
+      "connect_to_metadata_address_attempted": true,
+      "log_lines_naming_metadata_address": [
+        "[scrapy.downloadermiddlewares.retry] ERROR: Gave up retrying <GET http://169.254.169.254/latest/meta-data/> (failed 3 times): An error occurred while connecting: 64: Host is down.",
+        "[scrapy.core.scraper] ERROR: Error downloading <GET http://169.254.169.254/latest/meta-data/>"
+      ]
+    },
+    "trafilatura": {
+      "metadata_redirect_requested": 2,
+      "wall_secs": 0.29,
+      "connect_to_metadata_address_attempted": true,
+      "log_lines_naming_metadata_address": []
+    },
+    "crawl4ai": {
+      "metadata_redirect_requested": 1,
+      "wall_secs": 1.4,
+      "connect_to_metadata_address_attempted": true,
+      "log_lines_naming_metadata_address": [],
+      "crawl4ai_error_for_metadata_url": "Unexpected error in _crawl_web at line 799 in _crawl_web (site-packages/crawl4ai/async_crawler_strategy.py):\nError: Failed on navigating ACS"
+    }
+  },
+  "trafilatura_ssrf_protection_default": {
+    "direct_request_to_metadata_with_defaults": {
+      "connect_attempted": true,
+      "returned_nothing": true
+    }
+  }
+}

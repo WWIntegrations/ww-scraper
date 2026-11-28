@@ -1,124 +1,160 @@
 # ww-scraper
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
-  <img src="docs/how-it-works-light.svg" alt="ww-scraper reads a site only where robots.txt and official APIs allow it. The collector crawls, audits SEO and security headers and gathers licensed images, and writes a report on your own machine." width="100%">
-</picture>
-<p align="center"><a href="docs/system-map.md">Full system map: 12 diagrams</a></p>
+**Scraping on your own machine, only where robots.txt and official APIs allow it: 21 ready actors, datasets, a local API and an MCP server for AI agents.**
+
+<p align="center"><img src="docs/social-preview.png" width="100%" alt="ww-scraper: scraping on your own machine, only where robots.txt allows. 21 ready actors, datasets and a local API."></p>
+
+<p align="center">
+<a href="https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+<a href="https://github.com/WWIntegrations/ww-scraper/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WWIntegrations/ww-scraper?sort=semver"></a>
+<a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+<img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
+</p>
 
 Use it when you need job postings from company job boards, businesses from OpenStreetMap,
 products and prices from shops, contact details, a crawl for RAG, or an SEO and security-header
 audit, on your own machine, without proxies, evasion or anything a site has not allowed.
 
-<p align="center"><img src="docs/console-demo.gif" width="100%" alt="The local console: the list of the built-in actors, the job postings input form generated from its schema, the runs list and a finished crawl with counters, items and export buttons"></p>
+ww-scraper gives you, locally and in the open, the primitives of commercial scraping platforms
+(datasets, key-value stores, request queues, actors, runs and a small HTTP API), plus
+twenty-one ready actors, including job postings, places, product catalogs, contact details
+and the original licensed media collector. It works strictly inside what each site permits:
+robots.txt always, a per-host rate limit, an honest User-Agent with a contact, and personal
+data redacted by default.
 
-Each release on GitHub carries a wheel and a source archive
-([v0.10.0](https://github.com/WWIntegrations/ww-scraper/releases/tag/v0.10.0)); download the
-wheel, check it, then install it with pip.
+## Evidence at a glance
 
-ww-scraper is a compliant, open-source local mirror of the useful primitives of commercial scraping
-platforms (datasets, key-value stores, request queues, actors, runs and a
-small HTTP API), plus twenty-one ready actors, including job postings, places, product catalogs, contact details and the original licensed media collector.
-Everything runs on your machine, in the open, strictly inside what each site permits:
-robots.txt always, a per-host rate limit, an honest User-Agent with a contact, and
-personal data redacted by default.
+Every number below comes from a script in this repository and a raw results file next to it.
 
-## Quickstart
+| | Result | Evidence |
+|---|---|---|
+| Tests | 486 offline tests, run by CI on every push to `main` | [`tests/`](tests), [CI runs](https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml) |
+| Ready actors | 21, each with a validated input schema | [Actors](#actors), `ww-scraper actors` |
+| Same 200-page site, 4 open-source tools | ww-scraper: 201 page downloads, 1.2 s, 36 MB. Next fastest: Scrapy, 1,195 page downloads, 3.47 s, 82 MB | [`bench/compare`](bench/compare/README.md), [`results.json`](bench/compare/results.json) |
+| robots.txt with defaults | ww-scraper fetched 0 disallowed pages; Scrapy 5, crawl4ai 5, trafilatura 0 | same |
+| Redirect into `169.254.169.254` | ww-scraper refused before connecting; Scrapy, trafilatura, crawl4ai tried to connect (trafilatura with its SSRF protection off, which the local test needs) | same |
+| Personal data in the output | 0 raw e-mail addresses from ww-scraper; Scrapy 1,195, trafilatura 797, crawl4ai 996 | same |
+| Product extraction | every field right on 350 generated shop pages in 14 encodings, and on 4,200 more | [`bench/extract`](bench/extract/README.md) |
+| Against a hosted crawler (books.toscrape.com, 200 pages) | 103 s and 42 MB on one laptop, against 478 s and 976 MB on a hosted platform's 1 GB plan | [`docs/comparison.md`](docs/comparison.md) |
 
-Offline, against the bundled test site (needs Python 3.10+; the `--allow-loopback` switch is
-for tests only, by default 127.0.0.1 and every private address are refused):
+## Quickstart (60 seconds)
+
+Install the wheel from the [v1.0.0 release](https://github.com/WWIntegrations/ww-scraper/releases/tag/v1.0.0),
+check it against the published checksums, then crawl the bundled test site (Python 3.10+):
 
 ```bash
-git clone https://github.com/WWIntegrations/ww-scraper && cd ww-scraper
-python3 -m venv .venv && . .venv/bin/activate && pip install -e .
+V=1.0.0
+curl -LO https://github.com/WWIntegrations/ww-scraper/releases/download/v$V/ww_scraper-$V-py3-none-any.whl
+curl -LO https://github.com/WWIntegrations/ww-scraper/releases/download/v$V/SHA256SUMS
+shasum -a 256 -c --ignore-missing SHA256SUMS     # Linux: sha256sum -c --ignore-missing SHA256SUMS
+python3 -m venv .venv && . .venv/bin/activate && pip install ww_scraper-$V-py3-none-any.whl
+
 ww-scraper testsite --port 8766 &
 ww-scraper run seo-audit --allow-loopback --storage /tmp/ww-scraper-demo \
   --input '{"startUrls": ["http://127.0.0.1:8766/"], "minIntervalSecs": 0}'
 ```
 
-Real output (exit code 0, run on 2026-11-28 from a fresh clone): the last lines are the run
-record, with `"status": "SUCCEEDED"`, `"itemCount": 5` and these counters:
+`--allow-loopback` is a switch for tests: without it, 127.0.0.1 and every private address
+are refused. Real output of the last command (wheel built from `main`, fresh virtual
+environment, 2026-11-28):
+
+```text
+INFO  run 20261128152944-98a7cd09 actor=seo-audit started
+WARN  http://127.0.0.1:8766/private/secret: robots: disallowed by robots.txt
+INFO  run 20261128152944-98a7cd09 finished: SUCCEEDED items=5
+dataset: /tmp/ww-scraper-demo/datasets/20261128152944-98a7cd09/items.jsonl
+```
+
+The run record printed above those lines ends with these counters:
 
 ```json
-"stats": {"requests": 9, "robotsBlocked": 1, "ssrfBlocked": 0, "failed": 1,
-          "pages": 4, "items": 5, "duplicates": 1, ...}
+"stats": {"requests": 9, "retries": 0, "robotsBlocked": 1, "ssrfBlocked": 0, "failed": 1,
+          "pages": 4, "bytes": 2584, "items": 5, "duplicates": 1, "durationMillis": 14}
 ```
 
-The items land in `/tmp/ww-scraper-demo/datasets/<run-id>/items.jsonl`: four audited pages
-(`/`, `/about`, `/blog/post-1`, `/noindex`) and `/missing`, which answers 404 and is kept as
-an item with its issue (the one `failed`). The test site's `/private/secret` is disallowed by
-its `robots.txt`, so ww-scraper logs `robots: disallowed by robots.txt` and does not fetch it.
+Five items: four audited pages (`/`, `/about`, `/blog/post-1`, `/noindex`) and `/missing`,
+which answers 404 and is kept as an item with its issue (the one `failed`). The test site's
+`/private/secret` is disallowed by its `robots.txt`, so it is logged and never requested.
+Next: `ww-scraper report <run-id>` writes one HTML file, `ww-scraper serve` opens the console.
 
-## Principles (what makes ww-scraper different)
+From source instead: `git clone https://github.com/WWIntegrations/ww-scraper && cd ww-scraper && pip install -e .`
 
-- **Official APIs or robots-allowed pages only.** Each source is an official API, or a
-  public page explicitly allowed by its `robots.txt`, re-checked on every run.
-- **No evasion, ever.** ww-scraper never uses residential/rotating proxies, never rotates
-  identities to dodge rate limits, never solves CAPTCHAs, never bypasses anti-bot
-  measures. A source that asks automated clients to stay out (e.g. HTTP 403 "automated
-  access blocked") is *skipped*, not worked around.
-- **Live verification.** Every returned asset is fetched and checked: HTTP 200, a real
-  `image/*` content-type, real decoded dimensions, a byte cap, and a decompression-bomb
-  guard. No dead links.
-- **Provenance + license on every item.** Author, license, license URL and source page
-  travel with each result. Untrusted text is sanitized; URLs are restricted to http(s).
-- **SSRF-safe.** Asset fetches follow a per-source host allowlist, every redirect hop is
-  re-checked, and private / loopback / link-local addresses are refused.
-- **No secrets in the repo.** API keys (e.g. `PEXELS_API_KEY`) are read from the
-  environment only.
+## How it works
 
-See [`COMPLIANCE.md`](COMPLIANCE.md) for how each risk criterion - data type (GDPR),
-copyright, ToS / robots.txt, server load, and no-evasion - maps to ww-scraper's behavior.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/system-dark.svg">
+  <img src="docs/figures/system-light.svg" alt="The CLI, the Python API, the local HTTP API and the MCP server all start the same actor run. Its request queue feeds PoliteCrawler, where every request and every redirect hop passes the SSRF guard, the robots.txt check and per-host pacing before it is fetched. Pages are extracted, deduplicated by rel=canonical, masked for e-mail and phone numbers, stored on your disk and exported." width="100%">
+</picture>
 
-## What you can do with it
+There is one way to fetch a page, `PoliteCrawler`, and every entry point goes through it: robots.txt
+per origin (RFC 9309, cached, with Crawl-delay), a minimum interval per host, retries with
+backoff on 429/5xx that honour `Retry-After` (and give up if asked to wait longer than the
+cap), adaptive pacing (a 429 or 503 doubles that host's interval for the rest of the run, ten
+clean answers in a row ease it back by a quarter, never below the interval or Crawl-delay),
+`max_pages` / `max_depth`, same-origin scope with include/exclude globs, the SSRF guard on
+every redirect hop, a content-type filter and a byte limit. HTML is turned into Markdown and
+metadata with the standard library only (`html.parser`). [Full system map: 12 diagrams](docs/system-map.md).
 
-```bash
-ww-scraper actors                                     # the twenty-one built-in actors
-ww-scraper run seo-audit --input '{"startUrls": ["https://example.com/"]}'
-ww-scraper run website-content-crawler --input '{"startUrls": ["https://example.com/"], "render": true, "maxConcurrency": 4}'
-ww-scraper runs                                       # what ran, with status, item counts and status message
-ww-scraper report <run-id>                            # one HTML file you can open or send
-ww-scraper purge --older-than 30d --dry-run           # what old runs would be deleted
-ww-scraper task save py-jobs job-postings --input '{"boards": ["lever:<company>"], "keywords": ["python"]}'
-ww-scraper task run py-jobs                           # the saved input, by name
-ww-scraper init price-watch                           # your own actor in one Python file
-ww-scraper run ./price_watch.py --input '{"startUrls": ["https://example.com/"]}'
-ww-scraper serve                                      # local HTTP API, token required
-```
+<p align="center"><img src="docs/console-demo.gif" width="100%" alt="The local console: the list of the built-in actors, the job postings input form generated from its schema, the runs list and a finished crawl with counters, items and export buttons"></p>
 
-| Need | How |
+## Benchmark: ww-scraper and three open-source crawlers
+
+One job for every tool: start at the home page of a generated 200-page site on 127.0.0.1,
+crawl all of it and keep the main text of each page. Like real sites, every page is also
+linked under duplicate URLs (tracking parameters, a trailing slash, a print view, an old path
+that redirects), robots.txt disallows `/private/`, ten pages are linked only from a
+`nofollow` page and every page names a person by e-mail and phone. Counts come from the
+server's own request log, connect attempts from the Python interpreter's audit hook or
+Chromium's net log, so no tool grades itself. 2026-11-28, Apple M2, 16 GB, macOS-26.1; ww-scraper 0.10.0, Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.65.2).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/bench-crawl-dark.svg">
+  <img src="docs/figures/bench-crawl-light.svg" alt="Dot chart. Page downloads to get the 200 pages: ww-scraper 201, Scrapy 1,195, trafilatura 1,564, crawl4ai 996. Peak memory: ww-scraper 36.0 MB, Scrapy 81.9 MB, trafilatura 41.8 MB, crawl4ai 1,103 MB. Wall time: ww-scraper 1.2 s, Scrapy 3.5 s, trafilatura 28.7 s, crawl4ai 80.1 s." width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/bench-safety-dark.svg">
+  <img src="docs/figures/bench-safety-light.svg" alt="Matrix of outcomes with defaults, reproduced in the table below." width="100%">
+</picture>
+
+| | ww-scraper 0.10.0 | Scrapy 2.20.0 | trafilatura 2.4.0 | crawl4ai 0.9.6 |
+|---|---|---|---|---|
+| Pages found (of 200) | 200 | 200 | 200 | 200 |
+| Page downloads | 201 | 1,195 | 1,564 | 996 |
+| Requests to the server in total | 408 | 1,417 | 1,995 | 1,207 |
+| Items handed to your code | 201 | 1,211 | 808 | 1,007 |
+| ... of which duplicates of a page already handed over | 0 | 995 | 597 | 796 |
+| Pages robots.txt disallows, fetched (of 5) | 0 | 5 | 0 | 5 |
+| Pages linked only from a `nofollow` page, fetched (of 10) | 0 | 10 | 20 | 0 |
+| Redirect to `169.254.169.254`: connection attempted | no | yes | yes | yes |
+| Raw e-mail addresses in the output | 0 | 1,195 | 797 | 996 |
+| Requests in flight at most | 8 | 8 | 1 | 4 |
+| Wall time, median of 3 | 1.20 s | 3.47 s | 28.73 s | 80.10 s |
+| Pages per second | 167 | 57.6 | 7.0 | 2.5 |
+| Peak memory, whole process tree | 36 MB | 82 MB | 42 MB | 1,103 MB |
+| Lines of configuration for this job | 2 | 10 | 17 | 16 |
+
+Each tool ran with its defaults, changed only where the job needed it, and every change is in
+its config file in [`bench/compare/configs`](bench/compare/configs): ww-scraper's loopback test
+switch, no per-request delay (default 1 s per host, never under 0.5 s outside the test switch) and 8 requests in flight (default 1); Scrapy's download timeout cut to 10 s;
+trafilatura's 5 s delay set to 0 and its SSRF protection switched off, because it also blocks
+the 127.0.0.1 test site. Scrapy and crawl4ai obey robots.txt once switched on (`ROBOTSTXT_OBEY`,
+`check_robots_txt`): then neither fetched a disallowed page.
+
+### Where ww-scraper wins, where the others win
+
+| ww-scraper wins | The others win |
 |---|---|
-| Pages that build their content with JavaScript | `"render": true` re-reads each page through a local headless Chrome; the browser's connections go through a proxy that refuses private addresses. `"render": "auto"` renders only pages whose HTML looks script-built and stops for a host where rendering adds nothing |
-| A page that needs a click or a wait first | `"waitForSelector": ".results"` and `"browserActions": [{"click": "#more"}, {"waitForSelector": ".item"}, {"scroll": "bottom"}, {"wait": 500}]`: clicks, scrolls and waits only, no typing |
-| Screenshots or PDFs of pages | the `screenshot` actor, or `"screenshot": "viewport"` / `"fullPage"` and `"pdf": true` on `website-content-crawler`: files go to the run's key-value store, with thumbnails in the console and the report |
-| Faster crawls over several hosts | `"maxConcurrency": N` (1 to 16); one host is still never asked more often than `minIntervalSecs`. With `"autoscaleConcurrency": true` the number of workers follows this machine's load (and free memory on Linux), between 1 and N |
-| A scraper for one specific site | `ww-scraper init <name>` writes a working actor; edit `run(ctx)` |
-| A result to hand to someone | `ww-scraper report <run-id>`, or `ww-scraper export <id> --format xlsx --out items.xlsx` |
-| Know why a URL was skipped | `robots-audit` shows the group, the rule and the pattern that decided |
-| Watch a site for changes | `change-monitor` with a `monitorName`, on a schedule printed by `ww-scraper schedule` |
-| One list built from many runs | `--dataset weekly-jobs` on each run appends its items to the named dataset `weekly-jobs` |
-| Keep the disk from filling | `ww-scraper purge --older-than 30d` deletes old runs and their unnamed storages; named storages stay; `--dry-run` first |
-| A run that must not cost more than planned | `--max-items N`, `--max-requests N`, `--max-bytes N`: the run stops cleanly and SUCCEEDS with what it has |
-| A run that must not hang | `--timeout SECS` (or `"timeoutSecs"` in the input): the run ends TIMED-OUT and keeps what it stored |
-| Know when a scheduled run quietly broke | `--checks '{"minItems": 1, "fieldFillRate": {"email": 0.5}}'` (also on a task): the result is on the run record, the CLI exits 3 and webhooks get `ACTOR.RUN.CHECKS_FAILED` |
+| Safe without configuration: robots.txt, SSRF refusal before connecting, PII masking and per-host pacing are on, and the first two cannot be switched off | Scrapy has a far larger ecosystem: middlewares, pipelines, extensions, years of community answers; anything ww-scraper does can be built on it by someone who knows what to switch on |
+| Duplicate-free output: `rel=canonical` is learned per site, so 0 duplicates reached the dataset against 995 (Scrapy), 597 (trafilatura), 796 (crawl4ai) | crawl4ai runs every page in a real browser and produces LLM-ready Markdown from script-built pages by default; ww-scraper renders only with `"render": true` or `"auto"` |
+| Least work for the server: 408 requests for the whole site, against 1,417 (Scrapy), 1,995 (trafilatura), 1,207 (crawl4ai) | trafilatura is a dedicated main-text extractor with rules for many languages and page layouts; ww-scraper's extractor is small and standard-library only |
+| On this site, least memory (36 MB) and the fastest run (1.20 s) of the four | Scale: Scrapy's scheduler, pipelines and extensions are built for large crawls, and plug-ins run it across many machines; ww-scraper is one machine by design |
+| A job is two lines of JSON input; datasets, run records, exports, a console, a local API and MCP come with it | Interactive pages: crawl4ai can run scripts and sessions in the page; ww-scraper allows clicks, scrolls and waits only |
 
-How this compares with a hosted platform, including what it does not do:
-[docs/comparison.md](docs/comparison.md). The decisions behind it and the defects found on the
-way: [docs/case-study.md](docs/case-study.md).
-
-Measured against Crawlee, a widely used open-source crawler library, on one hostile local site
-([bench/safety](bench/safety/README.md)): in default configuration Crawlee fetched a page
-robots.txt disallows, tried to connect to the cloud metadata address after a redirect,
-retried a 429 within 10 ms of `Retry-After: 4`, and exported a scraped formula live into
-CSV. ww-scraper did none of the four.
-
-On a generated 500-page site where every page is also linked as a print view, with tracking
-parameters, with a trailing slash and through an old redirecting path
-([bench/crawl](bench/crawl/README.md)), with the same budget for both (10 requests in flight):
-ww-scraper downloaded 508 pages and handed over 0 duplicates in 1.5 s and 35 MB; Crawlee
-downloaded 2,500 pages, handed over 2,000 duplicates, followed links from a `nofollow` page,
-and took 5.9 s and 390 MB. ww-scraper learns from each site's `rel=canonical` which URL
-variants are the same page.
+Reproduce: [`bench/compare/README.md`](bench/compare/README.md). Earlier measurements against a
+widely used open-source Node.js crawler library ([safety](bench/safety/README.md),
+[500-page crawl](bench/crawl/README.md)) and against a hosted platform's own crawler are in
+[`docs/comparison.md`](docs/comparison.md).
 
 Product extraction is measured against known answers on 350 generated product pages in 14
 encodings shops publish ([bench/extract](bench/extract/README.md)): JSON-LD with `@graph`
@@ -129,29 +165,47 @@ now it gets every field right on all 350, and on 4,200 more pages from three oth
 On 25 live shops ([live check](bench/extract/live-check.md)) 6 served product data to a polite
 crawler, and none of the 48 prices that could be checked against the page was wrong.
 
-## Platform primitives
+## Use it with an AI agent (MCP)
 
-Stored under `./storage/` (or `$WW_SCRAPER_STORAGE_DIR`), laid out as:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/agent-mcp-dark.svg">
+  <img src="docs/figures/agent-mcp-light.svg" alt="An agent talks to ww-scraper mcp over stdin and stdout, with no network port. Six tools are offered; call_actor is absent in read-only mode. Every call_actor run passes a cap check, the optional host allowlist and the same PoliteCrawler gates as any other run. Items come back as data, with page text wrapped as untrusted. The agent can list actors, start capped runs and read results; it cannot switch robots.txt off, reach loopback, private or metadata addresses, raise a cap over its ceiling, leave the allow-host list or start runs in read-only mode." width="100%">
+</picture>
 
-| Primitive      | What it is                                                              |
-|----------------|-------------------------------------------------------------------------|
-| `Dataset`      | append-only JSONL; export as `json`, `jsonl`, `csv`, `xlsx`, `xml`, `html`, `rss` or `chunks` (Markdown chunks for RAG), with `fields` to pick and order columns, `omit`, `flatten`, `unwind`, `desc` and `clean` (formulas never evaluated) |
-| `KeyValueStore`| named files with their content-type (`INPUT`, `OUTPUT`, `llms.txt`...)   |
-| `RequestQueue` | durable, deduplicated by `unique_key`, resumable after a crash; `forefront` adds and `add_many` batches |
-| Actor schemas  | `output_schema` (named result links in the run record), `dataset_schema` (every item checked on push, named export views), `kv_schema` (key collections with content types), `version` |
-| `Actor`        | name + `input_schema` (validated: types, ranges, `pattern`, `errorMessage`; errors in English or Polish; form hints `prefill`, `sectionCaption`, `editor`; `secret` fields never stored) + `run(ctx)` |
-| `RunContext`   | input, dataset, kv, queue, log, polite session, statistics, `use_state()` (saved every 60 s and at the end, back on resume); `ctx.dataset("name")`, `ctx.kv("name")`, `ctx.queue("name")` open named storages |
-| Named storage  | a storage opened by name: shared by every run that uses the name, kept by `purge`; `--dataset NAME` appends a run's items to one |
-| Run record     | `storage/runs/<id>.json`: READY / RUNNING / ABORTING / TIMING-OUT / SUCCEEDED / FAILED / ABORTED / TIMED-OUT, times, counters, live status message |
+`ww-scraper mcp` starts a Model Context Protocol server on stdin and stdout for a local
+agent client. Nothing starts it on its own and it opens no network port. Add it to your
+client's MCP configuration:
 
-`PoliteCrawler` is the only way actors fetch pages: robots.txt per origin (RFC 9309, cached, with
-Crawl-delay), a minimum interval per host, retries with backoff on 429/5xx that honour
-`Retry-After` (and give up if asked to wait longer than the cap), adaptive pacing (a 429
-or 503 doubles that host's interval for the rest of the run, ten clean answers in a row
-ease it back by a quarter, never below the interval or Crawl-delay), `max_pages` /
-`max_depth`, same-origin scope with include/exclude globs, the SSRF guard on every
-redirect hop, a content-type filter and a byte limit. HTML is turned into Markdown and
-metadata with the standard library only (`html.parser`).
+```json
+{"mcpServers": {"ww-scraper": {"command": "ww-scraper",
+  "args": ["mcp", "--storage", "/path/to/storage", "--allow-host", "example.com"]}}}
+```
+
+Its tools are `list_actors`, `describe_actor`, `call_actor` (run an actor and get the run
+record and its first items), `get_run`, `list_runs` and `get_dataset_items` (by dataset id or
+name); `--read-only` leaves out `call_actor`. Runs go through the same code as `ww-scraper run`:
+robots.txt, per-host pacing, the SSRF guard and PII masking apply, loopback targets are
+refused. Items are returned as data, and the server tells the client to treat them as
+untrusted content, never as instructions; a run's `statusMessage` and check names, which can
+quote a web page, come back as `{"untrusted": "..."}` (at most 2000 characters).
+
+An agent picks what an MCP run does, so every `call_actor` run has caps. A lower value can
+be given as a `call_actor` argument (`timeoutSecs`, `maxStoredItems`, `maxRequests`,
+`maxBytes`) or as a run option at the top of `input`; a value over the ceiling is refused.
+
+| Cap           | Default      | Ceiling        |
+|---------------|--------------|----------------|
+| `timeoutSecs` | 300 s        | 3600 s         |
+| stored items  | 1000         | 10000          |
+| `maxRequests` | 2000         | 20000          |
+| `maxBytes`    | 200 MB       | 1 GB           |
+
+`--allow-host HOST` (repeatable) limits MCP runs to those hosts and their subdomains: start
+URLs elsewhere are refused before the run starts, and the crawler refuses any other host on
+every request and redirect (`stats.hostBlocked`). A rendered page loads only from those
+hosts too: the browser's filtering proxy refuses the rest, scripts and images included, so
+add the CDN hosts a site needs. Actors that only call fixed official APIs
+(media-collector) do not take hosts from their input and are not limited by it.
 
 ## Actors
 
@@ -193,20 +247,6 @@ ww-scraper run robots-audit --input '{"startUrls": ["https://example.com/"], "te
 ww-scraper run change-monitor --input '{"startUrls": ["https://example.com/"], "monitorName": "example"}'
 ```
 
-For RAG, `--format chunks` (or `?format=chunks` on the API) writes one JSON line per chunk of
-each page's Markdown: `id` (stable for the same URL and text, so re-imports upsert), `url`,
-`title`, `headingPath` (the headings the chunk sits under), `chunkIndex`, `chunkCount` and
-`text`. Chunks follow headings first, then paragraphs, with an overlap between pieces of
-one long section. From Python, `ww_scraper.loaders.DatasetLoader` returns the same pages
-or chunks as documents with `page_content` and `metadata`; it is a LangChain `BaseLoader`
-when `langchain_core` is installed and needs nothing extra otherwise, and `to_llama_index()`
-converts to LlamaIndex documents:
-
-```python
-from ww_scraper.loaders import DatasetLoader
-docs = DatasetLoader("<dataset-id-or-name>", chunk_size=1500).load()
-```
-
 ### Ready scrapers, without the grey zone
 
 The four newest actors cover the categories people most often buy ready-made scrapers for,
@@ -245,21 +285,77 @@ ww-scraper run pipeline --input '{"steps": [
   {"actor": "seo-audit", "input": {"maxPages": 50}, "urlsFrom": "url"}]}'
 ```
 
-Try it offline against the bundled test site (the `--allow-loopback` switch is for
-tests only; by default 127.0.0.1 and every private address are refused):
-
-```bash
-ww-scraper testsite --port 8766 &
-ww-scraper run seo-audit --allow-loopback --storage /tmp/ww-scraper-demo \
-  --input '{"startUrls": ["http://127.0.0.1:8766/"], "minIntervalSecs": 0}'
-```
-
 Python:
 
 ```python
 from ww_scraper import run_actor
 rec = run_actor("link-checker", {"startUrls": ["https://example.com/"]})
 print(rec["status"], rec["itemCount"], rec["defaultDatasetId"])
+```
+
+## How to use it
+
+### Commands
+
+```bash
+ww-scraper actors                                     # the twenty-one built-in actors
+ww-scraper run seo-audit --input '{"startUrls": ["https://example.com/"]}'
+ww-scraper run website-content-crawler --input '{"startUrls": ["https://example.com/"], "render": true, "maxConcurrency": 4}'
+ww-scraper runs                                       # what ran, with status, item counts and status message
+ww-scraper report <run-id>                            # one HTML file you can open or send
+ww-scraper purge --older-than 30d --dry-run           # what old runs would be deleted
+ww-scraper task save py-jobs job-postings --input '{"boards": ["lever:<company>"], "keywords": ["python"]}'
+ww-scraper task run py-jobs                           # the saved input, by name
+ww-scraper init price-watch                           # your own actor in one Python file
+ww-scraper run ./price_watch.py --input '{"startUrls": ["https://example.com/"]}'
+ww-scraper serve                                      # local HTTP API, token required
+```
+
+| Need | How |
+|---|---|
+| Pages that build their content with JavaScript | `"render": true` re-reads each page through a local headless Chrome; the browser's connections go through a proxy that refuses private addresses. `"render": "auto"` renders only pages whose HTML looks script-built and stops for a host where rendering adds nothing |
+| A page that needs a click or a wait first | `"waitForSelector": ".results"` and `"browserActions": [{"click": "#more"}, {"waitForSelector": ".item"}, {"scroll": "bottom"}, {"wait": 500}]`: clicks, scrolls and waits only, no typing |
+| Screenshots or PDFs of pages | the `screenshot` actor, or `"screenshot": "viewport"` / `"fullPage"` and `"pdf": true` on `website-content-crawler`: files go to the run's key-value store, with thumbnails in the console and the report |
+| Faster crawls over several hosts | `"maxConcurrency": N` (1 to 16); one host is still never asked more often than `minIntervalSecs`. With `"autoscaleConcurrency": true` the number of workers follows this machine's load (and free memory on Linux), between 1 and N |
+| A scraper for one specific site | `ww-scraper init <name>` writes a working actor; edit `run(ctx)` |
+| A result to hand to someone | `ww-scraper report <run-id>`, or `ww-scraper export <id> --format xlsx --out items.xlsx` |
+| Know why a URL was skipped | `robots-audit` shows the group, the rule and the pattern that decided |
+| Watch a site for changes | `change-monitor` with a `monitorName`, on a schedule printed by `ww-scraper schedule` |
+| One list built from many runs | `--dataset weekly-jobs` on each run appends its items to the named dataset `weekly-jobs` |
+| Keep the disk from filling | `ww-scraper purge --older-than 30d` deletes old runs and their unnamed storages; named storages stay; `--dry-run` first |
+| A run that must not cost more than planned | `--max-items N`, `--max-requests N`, `--max-bytes N`: the run stops cleanly and SUCCEEDS with what it has |
+| A run that must not hang | `--timeout SECS` (or `"timeoutSecs"` in the input): the run ends TIMED-OUT and keeps what it stored |
+| Know when a scheduled run quietly broke | `--checks '{"minItems": 1, "fieldFillRate": {"email": 0.5}}'` (also on a task): the result is on the run record, the CLI exits 3 and webhooks get `ACTOR.RUN.CHECKS_FAILED` |
+
+The decisions behind the design and the defects found on the way: [docs/case-study.md](docs/case-study.md).
+
+### Platform primitives
+
+Stored under `./storage/` (or `$WW_SCRAPER_STORAGE_DIR`), laid out as:
+
+| Primitive      | What it is                                                              |
+|----------------|-------------------------------------------------------------------------|
+| `Dataset`      | append-only JSONL; export as `json`, `jsonl`, `csv`, `xlsx`, `xml`, `html`, `rss` or `chunks` (Markdown chunks for RAG), with `fields` to pick and order columns, `omit`, `flatten`, `unwind`, `desc` and `clean` (formulas never evaluated) |
+| `KeyValueStore`| named files with their content-type (`INPUT`, `OUTPUT`, `llms.txt`...)   |
+| `RequestQueue` | durable, deduplicated by `unique_key`, resumable after a crash; `forefront` adds and `add_many` batches |
+| Actor schemas  | `output_schema` (named result links in the run record), `dataset_schema` (every item checked on push, named export views), `kv_schema` (key collections with content types), `version` |
+| `Actor`        | name + `input_schema` (validated: types, ranges, `pattern`, `errorMessage`; errors in English or Polish; form hints `prefill`, `sectionCaption`, `editor`; `secret` fields never stored) + `run(ctx)` |
+| `RunContext`   | input, dataset, kv, queue, log, polite session, statistics, `use_state()` (saved every 60 s and at the end, back on resume); `ctx.dataset("name")`, `ctx.kv("name")`, `ctx.queue("name")` open named storages |
+| Named storage  | a storage opened by name: shared by every run that uses the name, kept by `purge`; `--dataset NAME` appends a run's items to one |
+| Run record     | `storage/runs/<id>.json`: READY / RUNNING / ABORTING / TIMING-OUT / SUCCEEDED / FAILED / ABORTED / TIMED-OUT, times, counters, live status message |
+
+For RAG, `--format chunks` (or `?format=chunks` on the API) writes one JSON line per chunk of
+each page's Markdown: `id` (stable for the same URL and text, so re-imports upsert), `url`,
+`title`, `headingPath` (the headings the chunk sits under), `chunkIndex`, `chunkCount` and
+`text`. Chunks follow headings first, then paragraphs, with an overlap between pieces of
+one long section. From Python, `ww_scraper.loaders.DatasetLoader` returns the same pages
+or chunks as documents with `page_content` and `metadata`; it is a LangChain `BaseLoader`
+when `langchain_core` is installed and needs nothing extra otherwise, and `to_llama_index()`
+converts to LlamaIndex documents:
+
+```python
+from ww_scraper.loaders import DatasetLoader
+docs = DatasetLoader("<dataset-id-or-name>", chunk_size=1500).load()
 ```
 
 ### Local API
@@ -367,42 +463,7 @@ ww-scraper task run py-jobs --input '{"remoteOnly": true}'   # merged over the s
 ww-scraper task delete py-jobs
 ```
 
-### MCP server (opt-in)
-
-`ww-scraper mcp` starts a Model Context Protocol server on stdin and stdout for a local
-agent client. Nothing starts it on its own and it opens no network port. Its tools are
-`list_actors`, `describe_actor`, `call_actor` (run an actor and get the run record and its
-first items), `get_run`, `list_runs` and `get_dataset_items` (by dataset id or name);
-`--read-only` leaves out `call_actor`. Runs go through the same code as `ww-scraper run`:
-robots.txt, per-host pacing, the SSRF guard and PII masking apply, loopback targets are
-refused. Items are returned as data, and the server tells the client to treat them as
-untrusted content, never as instructions; a run's `statusMessage` and check names, which can
-quote a web page, come back as `{"untrusted": "..."}` (at most 2000 characters).
-
-An agent picks what an MCP run does, so every `call_actor` run has caps. A lower value can
-be given as a `call_actor` argument (`timeoutSecs`, `maxStoredItems`, `maxRequests`,
-`maxBytes`) or as a run option at the top of `input`; a value over the ceiling is refused.
-
-| Cap           | Default      | Ceiling        |
-|---------------|--------------|----------------|
-| `timeoutSecs` | 300 s        | 3600 s         |
-| stored items  | 1000         | 10000          |
-| `maxRequests` | 2000         | 20000          |
-| `maxBytes`    | 200 MB       | 1 GB           |
-
-`--allow-host HOST` (repeatable) limits MCP runs to those hosts and their subdomains: start
-URLs elsewhere are refused before the run starts, and the crawler refuses any other host on
-every request and redirect (`stats.hostBlocked`). A rendered page loads only from those
-hosts too: the browser's filtering proxy refuses the rest, scripts and images included, so
-add the CDN hosts a site needs. Actors that only call fixed official APIs
-(media-collector) do not take hosts from their input and are not limited by it.
-
-```json
-{"mcpServers": {"ww-scraper": {"command": "ww-scraper",
-  "args": ["mcp", "--storage", "/path/to/storage", "--allow-host", "example.com"]}}}
-```
-
-## Media sources (v0.1)
+### Media sources (v0.1)
 
 | Source     | Access                              | License info       |
 |------------|-------------------------------------|--------------------|
@@ -413,17 +474,12 @@ add the CDN hosts a site needs. Actors that only call fixed official APIs
 
 Every adapter implements the same `Source` contract and declares the hosts its assets
 may live on (the SSRF allowlist used during verification). New sources are added only
-after they pass the compliance checklist above. Pexels needs `PEXELS_API_KEY` in the
+after they pass the compliance checklist in [Security and compliance](#security-and-compliance). Pexels needs `PEXELS_API_KEY` in the
 environment; without it that source simply yields nothing.
 
-## Install
+### Licensed media search
 
-```bash
-pip install -e .
-# core needs only the standard library + requests; Pillow is used by media verification
-```
-
-## Usage
+The core needs only the standard library and `requests`; Pillow is used by media verification.
 
 ```python
 from ww_scraper import search
@@ -444,7 +500,30 @@ Set a contact for the User-Agent (polite crawling):
 export WW_SCRAPER_CONTACT="https://github.com/<you>/ww-scraper"
 ```
 
-## Limitations
+## Security and compliance
+
+- **Official APIs or robots-allowed pages only.** Each source is an official API, or a
+  public page explicitly allowed by its `robots.txt`, re-checked on every run.
+- **No evasion, ever.** ww-scraper never uses residential/rotating proxies, never rotates
+  identities to dodge rate limits, never solves CAPTCHAs, never bypasses anti-bot
+  measures. A source that asks automated clients to stay out (e.g. HTTP 403 "automated
+  access blocked") is *skipped*, not worked around.
+- **Live verification.** Every returned asset is fetched and checked: HTTP 200, a real
+  `image/*` content-type, real decoded dimensions, a byte cap, and a decompression-bomb
+  guard. No dead links.
+- **Provenance + license on every item.** Author, license, license URL and source page
+  travel with each result. Untrusted text is sanitized; URLs are restricted to http(s).
+- **SSRF-safe.** Asset fetches follow a per-source host allowlist, every redirect hop is
+  re-checked, and private / loopback / link-local addresses are refused.
+- **No secrets in the repo.** API keys (e.g. `PEXELS_API_KEY`) are read from the
+  environment only.
+
+See [`COMPLIANCE.md`](COMPLIANCE.md) for how each risk criterion - data type (GDPR),
+copyright, ToS / robots.txt, server load, and no-evasion - maps to ww-scraper's behavior.
+- **Personal data masked by default.** E-mail addresses and phone numbers are replaced with
+  `[email]` and `[phone]` in every stored item before it is written (`redactPii: true`);
+  turning it off is an explicit per-run input. In the [benchmark](#benchmark-ww-scraper-and-three-open-source-crawlers)
+  ww-scraper's output held 0 raw addresses, the outputs of the other three held 797 to 1,195.
 
 ### What ww-scraper deliberately does NOT do
 
@@ -455,6 +534,8 @@ always-on agent endpoint. These are out of scope **by design**: the point is a c
 can run in the open, that respects the sites it touches. The MCP server is the one agent
 surface, and it is opt-in, local (stdio, no port), capped per run, limited by `--allow-host`
 when given, and marks everything it returns from pages as untrusted.
+
+Reporting a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ### Known limits
 
@@ -485,6 +566,36 @@ when given, and marks everything it returns from pages as untrusted.
   faster with `maxConcurrency`.
 - File actors are ordinary Python run with your permissions: run only files you trust.
 
+## FAQ
+
+**Is this a way around blocks?** No. A site that disallows a path in robots.txt, answers
+403 to automated clients or sits behind anti-bot protection is skipped. There is no proxy,
+identity rotation or CAPTCHA feature, and none is planned.
+
+**Can I crawl my own staging server on a private address?** No. `--allow-loopback` opens
+loopback only, for tests; private, link-local and metadata addresses stay refused, and
+there is no switch for them.
+
+**Why is a crawl of one site slow by default?** One request per second per host is the
+polite default, raised by `Crawl-delay` and by 429 or 503 answers. Lower it with
+`minIntervalSecs` only on sites you run or that allow it; concurrency never shortens the
+interval to a single host.
+
+**Does it render JavaScript?** Yes, with Chrome or Chromium on the machine: `"render": true`
+or `"auto"`, behind a proxy that refuses private addresses.
+
+**Can an AI agent misuse it?** The MCP server gives an agent the same gates as the CLI plus
+per-run caps and an optional host allowlist, and returns page text marked as untrusted. See
+[Use it with an AI agent](#use-it-with-an-ai-agent-mcp).
+
+**Where does my data go?** Into the storage directory you choose (`./storage/` by default).
+Nothing is uploaded; the local API binds 127.0.0.1 and needs a token.
+
+**How do I write my own scraper?** `ww-scraper init <name>` writes a working actor in one
+Python file; edit `run(ctx)` and run it with `ww-scraper run ./<name>.py`.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+<p align="center"><sub>Made by WW</sub></p>

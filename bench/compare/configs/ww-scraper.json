@@ -1,0 +1,2 @@
+{"startUrls": ["START_URL"], "maxPages": 1000, "maxDepth": 20,
+ "minIntervalSecs": 0, "maxConcurrency": 8}
