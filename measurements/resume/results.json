@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-28",
+  "runs": [
+    {
+      "code": "0.10.0",
+      "maxPages": 120,
+      "killAfter": 40,
+      "killedAfterHandled": 40,
+      "itemsAtKill": 35,
+      "items": 115,
+      "itemsSavedAgain": 1,
+      "pagesServedBeforeKill": 33,
+      "pagesServedAfterResume": 80,
+      "refetchedAfterResume": 1,
+      "canonicalPagesServedTwice": 1,
+      "status": "SUCCEEDED",
+      "resumeExit": 0
+    },
+    {
+      "code": "unreleased",
+      "maxPages": 120,
+      "killAfter": 40,
+      "killedAfterHandled": 40,
+      "itemsAtKill": 35,
+      "items": 115,
+      "itemsSavedAgain": 0,
+      "pagesServedBeforeKill": 33,
+      "pagesServedAfterResume": 80,
+      "refetchedAfterResume": 0,
+      "canonicalPagesServedTwice": 0,
+      "status": "SUCCEEDED",
+      "resumeExit": 0
+    },
+    {
+      "code": "0.10.0",
+      "maxPages": 300,
+      "killAfter": 150,
+      "killedAfterHandled": 150,
+      "itemsAtKill": 134,
+      "items": 283,
+      "itemsSavedAgain": 38,
+      "pagesServedBeforeKill": 132,
+      "pagesServedAfterResume": 149,
+      "refetchedAfterResume": 38,
+      "canonicalPagesServedTwice": 38,
+      "status": "SUCCEEDED",
+      "resumeExit": 0
+    },
+    {
+      "code": "unreleased",
+      "maxPages": 300,
+      "killAfter": 150,
+      "killedAfterHandled": 150,
+      "itemsAtKill": 134,
+      "items": 277,
+      "itemsSavedAgain": 0,
+      "pagesServedBeforeKill": 132,
+      "pagesServedAfterResume": 143,
+      "refetchedAfterResume": 0,
+      "canonicalPagesServedTwice": 0,
+      "status": "SUCCEEDED",
+      "resumeExit": 0
+    }
+  ]
+}

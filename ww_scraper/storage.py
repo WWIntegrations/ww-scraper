@@ -679,6 +679,9 @@ def normalize_url(url: str) -> str:
     return urlunsplit((scheme, netloc, p.path or "/", normalize_query(p.query), ""))
 
 
+# a hostile journal cannot make a resumed crawl replay without end
+MAX_QUEUE_PAGES = 1_000_000
+
 class _QueueBase:
     """Shared queue logic; subclasses decide whether events are persisted."""
 
@@ -687,6 +690,11 @@ class _QueueBase:
         self._handled: set = set()
         self._pending: collections.deque = collections.deque()
         self._in_progress: set = set()
+        # (request URL, final URL, canonical) of each page the duplicate guard registered,
+        # in order; a resumed crawl replays them, so pages it already has stay known. Only a
+        # durable queue keeps them: an in-memory one is never resumed.
+        self.pages: list = []
+        self._keep_pages = False
         self._lock = threading.Lock()
 
     def _log(self, event: dict) -> None:  # pragma: no cover - overridden
@@ -706,6 +714,10 @@ class _QueueBase:
             self._handled.add(key)
             if ev.get("error"):
                 self._requests[key]["error"] = ev["error"]
+            page = ev.get("page")
+            if (self._keep_pages and isinstance(page, list) and len(page) == 3 and all(isinstance(x, str) for x in page)
+                    and len(self.pages) < MAX_QUEUE_PAGES):
+                self.pages.append(tuple(page))
 
     def _add_event(self, url, unique_key, depth, user_data, forefront):
         ev = {"op": "add", "unique_key": unique_key or normalize_url(url), "url": url,
@@ -767,12 +779,16 @@ class _QueueBase:
                 return dict(self._requests[key])
             return None
 
-    def mark_handled(self, request: dict, error: str = "") -> None:
+    def mark_handled(self, request: dict, error: str = "", page=None) -> None:
+        """page: (request URL, final URL, canonical) the duplicate guard registered for this
+        request; written in the same journal line, so a crash cannot split the two."""
         key = request["unique_key"]
         with self._lock:
             ev = {"op": "failed" if error else "handled", "unique_key": key}
             if error:
                 ev["error"] = str(error)[:500]
+            if page is not None:
+                ev["page"] = [str(x or "")[:2000] for x in page]
             self._log(ev)
             self._apply(ev)
             self._in_progress.discard(key)
@@ -825,6 +841,7 @@ class RequestQueue(_QueueBase):
 
     def __init__(self, root: Path, queue_id: str):
         super().__init__()
+        self._keep_pages = True
         self.id = _check_id(queue_id)
         self.path = Path(root) / "request_queues" / self.id
         self.file = self.path / "requests.jsonl"

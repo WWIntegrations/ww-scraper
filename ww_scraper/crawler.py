@@ -570,6 +570,10 @@ class PoliteCrawler:
         queue = queue or (self.ctx.queue if self.ctx else MemoryRequestQueue())
         workers = max(1, int(concurrency or self.default_concurrency))
         guard = DuplicateGuard() if (self.dedupe if dedupe is None else dedupe) else None
+        if guard is not None:
+            # a resumed run: what the guard knew before the stop, in the same order
+            for page in getattr(queue, "pages", ()):
+                guard.register(*page)
         origins = {origin_of(u) for u in start_urls}
         for u in start_urls:
             queue.add(urldefrag(u)[0], depth=0)
@@ -594,17 +598,19 @@ class PoliteCrawler:
         def finish(req, res, doc):
             if req.get("depth", 0) == 0 and res.final_url:
                 origins.add(origin_of(res.final_url))
+            page = None
             if guard is not None:
                 if res.duplicate:
                     queue.mark_handled(req)
                     return
-                if res.ok and guard.register(req["url"], res.final_url,
-                                             doc.canonical if doc is not None else ""):
-                    self._inc("duplicates")
-                    queue.mark_handled(req)
-                    return
+                if res.ok:
+                    page = (req["url"], res.final_url or "", doc.canonical if doc is not None else "")
+                    if guard.register(*page):
+                        self._inc("duplicates")
+                        queue.mark_handled(req, page=page)
+                        return
             on_page(res, req, doc)
-            queue.mark_handled(req, error=res.error)
+            queue.mark_handled(req, error=res.error, page=page)
             if not enqueue_links or req.get("depth", 0) >= max_depth:
                 return
             if doc is not None and not doc.nofollow and "nofollow" not in res.headers.get("x-robots-tag", ""):

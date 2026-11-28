@@ -32,9 +32,16 @@
   (`website-crawler` -> `website-content-crawler`, `seo` -> `seo-audit`). Spelling is
   compared without case, `-` and `_`; with no close name the message is as before.
 - A lone word one edit away from a command (`ww-scraper actor`, `ww-scraper exprot`) stops
-  with `did you mean ww-scraper actors?` and exit code 2. Before, it ran the v0.1 media search
+  with ``did you mean `ww-scraper actors`?`` and exit code 2. Before, it ran the v0.1 media search
   for that word, with requests to every media source. A media search for such a word still
   works with any option added: `ww-scraper actor --limit 12`.
+- A resumed crawl (`--resume RUN_ID`, after a kill, a crash or an abort) no longer saves pages it
+  already has. The request queue survived a stop, but the duplicate guard's knowledge did not:
+  pending print views and reordered-parameter variants of pages already saved looked new.
+  Each page the guard registers now goes into the queue journal line that marks its request
+  handled, and a resumed crawl replays them first; journals written by 0.10.0 still load.
+  [`measurements/resume`](measurements/resume/README.md): a 300-page crawl killed with SIGKILL
+  after 150 requests and resumed saved 38 pages a second time (13% of its 283 items); now 0.
 
 ## 0.10.0 (2026-11-28)
 

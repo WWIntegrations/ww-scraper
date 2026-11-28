@@ -170,3 +170,22 @@ def test_redirect_to_a_crawled_page_stops_before_the_second_hop(shop):
     shop.pages.clear()
     res = c.fetch(shop.base + "/old/3", skip_target=g.seen)
     assert res.duplicate and res.error.startswith("duplicate:") and shop.pages == []
+
+
+@pytest.mark.parametrize("stop_after", [3, 7])
+def test_a_resumed_crawl_remembers_the_pages_it_already_has(shop, tmp_path, stop_after):
+    """A run stopped (or killed) halfway and resumed from its durable queue must not save a
+    page again because the variant URLs still pending point at it."""
+    from ww_scraper.storage import Storage
+    st = Storage(tmp_path / "s")
+    seen = []
+    on_page = lambda res, req, doc: seen.append(doc.title if doc else None)
+    shop.pages.clear()
+    PoliteCrawler(min_interval=0, allow_loopback=True).crawl(
+        [shop.base + "/p/0"], on_page, max_pages=stop_after, max_depth=10, queue=st.queue("r1"))
+    first = len([t for t in seen if t])
+    resumed = PoliteCrawler(min_interval=0, allow_loopback=True)
+    resumed.crawl([shop.base + "/p/0"], on_page, max_pages=500, max_depth=10, queue=Storage(tmp_path / "s").queue("r1"))
+    titles = [t for t in seen if t]
+    assert first > 0 and sorted(titles) == sorted(f"P{n}" for n in range(N))   # every page, once
+    assert len(shop.pages) <= 2 * N

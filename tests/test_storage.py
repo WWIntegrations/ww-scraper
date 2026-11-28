@@ -174,3 +174,22 @@ def test_parse_time_accepts_record_and_iso_times():
     assert _parse_time("2026-11-13T06:37:28.123456+00:00").tzinfo is not None
     assert _parse_time("2026-11-13T06:37:28").tzinfo is not None
     assert _parse_time("nope") is None and _parse_time(None) is None
+
+
+def test_queue_journal_keeps_guard_pages_and_ignores_malformed_ones(tmp_path):
+    from ww_scraper.storage import MemoryRequestQueue, Storage
+    q = Storage(tmp_path).queue("q1")
+    q.add("https://e.org/a")
+    req = q.fetch_next()
+    q.mark_handled(req, page=("https://e.org/a", "https://e.org/a", "https://e.org/a"))
+    with open(q.file, "a", encoding="utf-8") as fh:
+        fh.write('{"op": "add", "unique_key": "k", "url": "https://e.org/b", "depth": 0}\n')
+        fh.write('{"op": "handled", "unique_key": "k", "page": [1, {"x": 2}]}\n')
+        fh.write('{"op": "handled", "unique_key": "k", "page": "https://e.org/b"}\n')
+    again = Storage(tmp_path).queue("q1")
+    assert again.pages == [("https://e.org/a", "https://e.org/a", "https://e.org/a")]
+    assert again.handled_count == 2
+    m = MemoryRequestQueue()
+    m.add("https://e.org/a")
+    m.mark_handled(m.fetch_next(), page=("https://e.org/a", "", ""))
+    assert m.pages == []                                   # never resumed: nothing kept
