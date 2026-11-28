@@ -281,6 +281,16 @@ def _task(a) -> int:
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+        if len(argv) == 1:
+            from .actor import closest_names
+            near = closest_names(argv[0], sorted(COMMANDS))
+            if near:
+                # a lone word one letter off a command is a typo, not a media search that
+                # goes out to the network
+                print(f"unknown command {argv[0]!r}: did you mean `ww-scraper {near[0]}`?\n"
+                      f"to search media for the word, add an option: ww-scraper {argv[0]} --limit 12",
+                      file=sys.stderr)
+                return 2
         return _legacy(argv)
     a = _parser().parse_args(argv)
 
@@ -458,7 +468,8 @@ def main(argv=None) -> int:
             print(str(e), file=sys.stderr)
             return 2
     if get_actor(a.actor) is None:
-        print(f"unknown actor: {a.actor} (see `ww-scraper actors`)", file=sys.stderr)
+        from .actors import unknown_actor
+        print(unknown_actor(a.actor, "see `ww-scraper actors`"), file=sys.stderr)
         return 2
     try:
         data = _load_input(a)

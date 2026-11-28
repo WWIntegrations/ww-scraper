@@ -43,7 +43,7 @@ from urllib.parse import urlparse
 from ._version import __version__
 from .actor import RUN_OPTIONS_SCHEMA, InputError, loads_strict, run_actor
 from .compliance import host_allowed
-from .actors import ACTORS, get_actor
+from .actors import ACTORS, get_actor, unknown_actor
 from .storage import Storage, StorageError, apply_view, is_run_id, valid_id
 
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -216,12 +216,12 @@ class MCPServer:
         if name == "describe_actor":
             actor = get_actor(args.get("name"))
             if actor is None:
-                raise ToolError(f"unknown actor: {args.get('name')!r}")
+                raise ToolError(unknown_actor(args.get("name"), "see list_actors", quote=True))
             return actor.describe()
         if name == "call_actor" and not self.read_only:
             actor = get_actor(args.get("name"))
             if actor is None:
-                raise ToolError(f"unknown actor: {args.get('name')!r} (see list_actors)")
+                raise ToolError(unknown_actor(args.get("name"), "see list_actors", quote=True))
             n = args.get("maxItems", 50)
             if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= MAX_ITEMS:
                 raise ToolError(f"maxItems must be between 0 and {MAX_ITEMS}")

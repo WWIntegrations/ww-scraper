@@ -60,7 +60,8 @@ class Pipeline(Actor):
         steps = ctx.input["steps"]
         for i, step in enumerate(steps):
             if not isinstance(step.get("actor"), str) or get_actor(step["actor"]) is None:
-                raise ValueError(f"steps[{i}].actor: unknown actor {step.get('actor')!r}")
+                from . import unknown_actor
+                raise ValueError(f"steps[{i}].actor: " + unknown_actor(step.get("actor"), quote=True))
             if not isinstance(step.get("input", {}), dict):
                 raise ValueError(f"steps[{i}].input must be an object")
             if step.get("urlsFrom") and i == 0:

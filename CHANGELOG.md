@@ -26,6 +26,15 @@
   a value such as `--proxy-server=http://user:pass@...` can hold credentials; any
   `user:password@` in a reported value is hidden; text from the environment is made printable. Exit code 1 when a check
   fails. Before, `ww-scraper doctor` was taken as a media search for the word "doctor".
+- A mistyped name gets the one that was probably meant: an unknown input field
+  (`maxPage: unknown field (did you mean maxPages?)`, also in Polish, on the CLI, the HTTP
+  API and MCP), an unknown actor in `run`, `task save`, MCP and `pipeline` steps
+  (`website-crawler` -> `website-content-crawler`, `seo` -> `seo-audit`). Spelling is
+  compared without case, `-` and `_`; with no close name the message is as before.
+- A lone word one edit away from a command (`ww-scraper actor`, `ww-scraper exprot`) stops
+  with `did you mean ww-scraper actors?` and exit code 2. Before, it ran the v0.1 media search
+  for that word, with requests to every media source. A media search for such a word still
+  works with any option added: `ww-scraper actor --limit 12`.
 
 ## 0.10.0 (2026-11-28)
 

@@ -8,6 +8,7 @@ share the run id. The validated input is stored under the key INPUT.
 from __future__ import annotations
 
 import datetime
+import difflib
 import json
 import math
 import os
@@ -30,6 +31,7 @@ _MSG = {
     "en": {
         "not_object": "input must be a JSON object",
         "unknown": "{f}: unknown field",
+        "did_you_mean": " (did you mean {v}?)",
         "required": "{f}: field is required",
         "type": "{f}: expected {t}",
         "min": "{f}: must be >= {v}",
@@ -46,6 +48,7 @@ _MSG = {
     "pl": {
         "not_object": "wejście musi być obiektem JSON",
         "unknown": "{f}: nieznane pole",
+        "did_you_mean": " (czy chodziło o {v}?)",
         "required": "{f}: pole jest wymagane",
         "type": "{f}: oczekiwano typu {t}",
         "min": "{f}: wartość musi być >= {v}",
@@ -95,6 +98,21 @@ class InputError(ValueError):
     def __init__(self, errors):
         self.errors = list(errors)
         super().__init__("; ".join(self.errors))
+
+
+def closest_names(word, names, n: int = 1, parts: bool = False) -> list:
+    """Names the user probably meant by `word`: close spellings (case, "-" and "_" ignored)
+    and, with parts=True, names that start with it or have it as a "-"-separated part."""
+    if not isinstance(word, str) or not word or len(word) > 200:
+        return []
+    names = [x for x in names if isinstance(x, str)]
+    norm = lambda s: s.lower().replace("_", "").replace("-", "")
+    key = {norm(x): x for x in names}
+    hits = [key[k] for k in difflib.get_close_matches(norm(word), list(key), n=n, cutoff=0.7)]
+    if not hits and parts:
+        w = word.lower()
+        hits = [x for x in names if x.lower().startswith(w) or w in x.lower().split("-")][:n]
+    return hits
 
 
 def default_lang() -> str:
@@ -172,7 +190,8 @@ def validate_input(schema: dict, data, lang: str = None):
     clean = {}
     for key in data:
         if key not in props:
-            errors.append(m["unknown"].format(f=key))
+            near = closest_names(key, props)
+            errors.append(m["unknown"].format(f=key) + (m["did_you_mean"].format(v=near[0]) if near else ""))
     for key, spec in props.items():
         if key not in data or data[key] is None:
             if key in schema.get("required", []):

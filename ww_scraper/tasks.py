@@ -40,7 +40,8 @@ def save_task(storage: Storage, name: str, actor_name: str, input=None, options=
     path = _path(storage, name)
     actor = get_actor(actor_name)
     if actor is None:
-        raise TaskError(f"unknown actor: {actor_name}")
+        from .actors import unknown_actor
+        raise TaskError(unknown_actor(actor_name))
     data, opts = _check(actor, input or {}, options, lang)
     # a secret is never written to disk: a task run reads it from the field's env variable
     data = {k: v for k, v in data.items() if k not in secret_fields(actor.input_schema)}

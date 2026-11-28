@@ -35,6 +35,17 @@ ACTORS = {a.name: a for a in (
 BUILTIN = frozenset(ACTORS)
 
 
+def unknown_actor(name, see: str = "", quote: bool = False) -> str:
+    """'unknown actor: X (did you mean Y?)', with an optional pointer to the list. quote
+    shows the name as repr() (MCP, where it comes from an agent's call)."""
+    from ..actor import closest_names
+    near = closest_names(name, ACTORS, parts=True)
+    hint = [f"did you mean {near[0]}?"] if near else []
+    hint += [see] if see else []
+    shown = repr(name) if quote else name
+    return f"unknown actor: {shown}" + (f" ({'; '.join(hint)})" if hint else "")
+
+
 def get_actor(name):
     """Look up by name; a 'user~name' id resolves to 'name'."""
     if not isinstance(name, str):
