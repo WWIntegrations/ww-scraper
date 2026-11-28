@@ -2,8 +2,9 @@
 
 Every check is local: it reads the environment, imports optional packages, writes and
 removes one probe file in the storage directory and asks the browser for its version. It
-opens no network connection and prints no secret (tokens, webhook secrets and proxy URLs
-are reported as set or not set, never shown). Text from the environment is made printable
+opens no network connection and prints no secret: tokens, webhook secrets and proxy URLs
+are reported as set or not set, extra browser arguments by flag name only, and any
+"user:password@" in a reported value is hidden. Text from the environment is made printable
 before it reaches the terminal.
 
 Each result is {"name", "status", "detail", "hint"} with status
@@ -16,6 +17,8 @@ The command exits 1 when any check fails, 0 otherwise.
 from __future__ import annotations
 
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -37,9 +40,31 @@ def _version(dist: str) -> str:
         return "?"
 
 
+# "user:password@" anywhere in a reported value (a proxy or webhook URL, a path someone
+# pasted one into); "mailto:me@" is an address, not a credential
+_USERINFO = re.compile(r"([^\s/@:]+):([^\s/@]+)@")
+
+
+def _hide_userinfo(s: str) -> str:
+    return _USERINFO.sub(lambda m: m.group(0) if m.group(1).lower() == "mailto" else "[hidden]@", s)
+
+
 def _clean(text) -> str:
     s = text if isinstance(text, str) else str(text)
-    return "".join(ch if ch.isprintable() else "?" for ch in s)[:300]
+    s = "".join(ch if ch.isprintable() else "?" for ch in s)
+    return _hide_userinfo(s)[:300]
+
+
+def _flag_names(raw: str) -> str:
+    """Extra browser arguments by name only: '--proxy-server=...' shows as '--proxy-server',
+    a bare value as '<value>'. Values can hold credentials and never reach the report."""
+    try:
+        args = shlex.split(raw)
+    except ValueError:
+        return "WW_SCRAPER_CHROME_ARGS cannot be parsed (unbalanced quotes)"
+    names = [a.split("=", 1)[0] if a.startswith("-") else "<value>" for a in args]
+    shown = ", ".join(names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+    return f"{len(args)} extra argument(s) from WW_SCRAPER_CHROME_ARGS: {shown} (values not shown)"
 
 
 def _result(name, status, detail, hint=""):
@@ -116,7 +141,7 @@ def check_browser(timeout: float = 15.0):
     except OSError as e:
         return _result("browser", "warn", f"{path}: cannot start ({e.strerror or e})")
     extra = os.environ.get("WW_SCRAPER_CHROME_ARGS", "")
-    detail = f"{path}: {version or 'started'}" + (f"; extra arguments: {extra}" if extra else "")
+    detail = f"{path}: {version or 'started'}" + (f"; {_flag_names(extra)}" if extra.strip() else "")
     return _result("browser", "ok", detail)
 
 
@@ -168,7 +193,8 @@ def check_api_token():
 
 
 def check_webhooks():
-    hosts = [h.strip() for h in os.environ.get("WW_SCRAPER_WEBHOOK_HOSTS", "").split(",") if h.strip()]
+    hosts = [h.strip().rsplit("@", 1)[-1] for h in os.environ.get("WW_SCRAPER_WEBHOOK_HOSTS", "").split(",")
+             if h.strip()]
     secret = bool(os.environ.get("WW_SCRAPER_WEBHOOK_SECRET"))
     if not hosts:
         return _result("webhooks", "off", "WW_SCRAPER_WEBHOOK_HOSTS not set: webhooks are refused")

@@ -134,3 +134,22 @@ def test_control_characters_from_the_environment_do_not_reach_the_terminal(monke
     _, out, err = run_cli(capsys, "--storage", str(tmp_path))
     for bad in ("\x1b", "‮", "\x07"):
         assert bad not in out + err
+
+
+def test_chrome_arguments_show_flag_names_only(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("WW_SCRAPER_CHROME_ARGS",
+                       "--proxy-server=http://user:pass-SECRET@corp:3128 --auth-token=tok-SECRET-9 "
+                       "--no-sandbox raw-SECRET-value")
+    for args in (["--json"], []):
+        _, out, err = run_cli(capsys, *args, "--storage", str(tmp_path))
+        assert "SECRET" not in out + err and "user:pass" not in out + err
+        assert "--proxy-server" in out and "--no-sandbox" in out and "4 extra argument" in out
+
+
+def test_userinfo_in_any_reported_value_is_hidden(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("WW_SCRAPER_WEBHOOK_HOSTS", "user:pw-PWLEAK@hooks.example.com")
+    monkeypatch.setenv("WW_SCRAPER_OSM_DIR", str(tmp_path / "https:" / "u:PWLEAK@h"))
+    monkeypatch.setenv("WW_SCRAPER_CHROME", "/opt/https://u:PWLEAK@x/chrome")
+    for args in (["--json"], []):
+        _, out, err = run_cli(capsys, *args, "--storage", str(tmp_path))
+        assert "PWLEAK" not in out + err

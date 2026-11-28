@@ -22,7 +22,9 @@
   package and `WW_SCRAPER_OSM_DIR` for `osmFile`, the User-Agent sent, proxy variables
   (ignored by design, reported so a crawl that cannot connect is explained), the API token
   and the webhook allowlist and secret. Secrets and proxy URLs are reported as set or not,
-  never printed; text from the environment is made printable. Exit code 1 when a check
+  never printed; extra browser arguments (`WW_SCRAPER_CHROME_ARGS`) by flag name only, since
+  a value such as `--proxy-server=http://user:pass@...` can hold credentials; any
+  `user:password@` in a reported value is hidden; text from the environment is made printable. Exit code 1 when a check
   fails. Before, `ww-scraper doctor` was taken as a media search for the word "doctor".
 
 ## 0.10.0 (2026-11-28)
