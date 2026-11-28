@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-11-28)
+
+- `SECURITY.md`: how to report a vulnerability privately and what is in scope (SSRF,
+  robots.txt, path traversal, the local API token, secrets in input, MCP output marking).
+- CI runs with read-only `contents` permission and actions pinned to commit SHAs
+  (`actions/checkout` v4.4.0, `actions/setup-python` v5.6.0).
+- README Quickstart shows the output of a run from a fresh clone: 5 items (4 pages and the
+  404 page), 1 robots.txt block, 1 duplicate.
 
 - `places` 1.2.0 and `lead-list` 1.1.0 read a local OpenStreetMap extract (`osmFile`) instead
   of an Overpass server. The public instance was down for days; with a regional `.osm.pbf`

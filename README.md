@@ -13,7 +13,7 @@ audit, on your own machine, without proxies, evasion or anything a site has not 
 <p align="center"><img src="docs/console-demo.gif" width="100%" alt="The local console: the list of the built-in actors, the job postings input form generated from its schema, the runs list and a finished crawl with counters, items and export buttons"></p>
 
 Each release on GitHub carries a wheel and a source archive
-([v0.9.0](https://github.com/WWIntegrations/ww-scraper/releases/tag/v0.9.0)); download the
+([v0.10.0](https://github.com/WWIntegrations/ww-scraper/releases/tag/v0.10.0)); download the
 wheel, check it, then install it with pip.
 
 ww-scraper is a compliant, open-source local mirror of the useful primitives of commercial scraping
@@ -36,10 +36,18 @@ ww-scraper run seo-audit --allow-loopback --storage /tmp/ww-scraper-demo \
   --input '{"startUrls": ["http://127.0.0.1:8766/"], "minIntervalSecs": 0}'
 ```
 
-Real output (exit code 0): the last lines are the run record, with `"status": "SUCCEEDED"`
-and `"itemCount": 6`; the items land in `/tmp/ww-scraper-demo/datasets/<run-id>/items.jsonl`.
-The test site's `/private/secret` is disallowed by its `robots.txt`, so ww-scraper logs
-`robots: disallowed by robots.txt` and does not fetch it.
+Real output (exit code 0, run on 2026-11-28 from a fresh clone): the last lines are the run
+record, with `"status": "SUCCEEDED"`, `"itemCount": 5` and these counters:
+
+```json
+"stats": {"requests": 9, "robotsBlocked": 1, "ssrfBlocked": 0, "failed": 1,
+          "pages": 4, "items": 5, "duplicates": 1, ...}
+```
+
+The items land in `/tmp/ww-scraper-demo/datasets/<run-id>/items.jsonl`: four audited pages
+(`/`, `/about`, `/blog/post-1`, `/noindex`) and `/missing`, which answers 404 and is kept as
+an item with its issue (the one `failed`). The test site's `/private/secret` is disallowed by
+its `robots.txt`, so ww-scraper logs `robots: disallowed by robots.txt` and does not fetch it.
 
 ## Principles (what makes ww-scraper different)
 

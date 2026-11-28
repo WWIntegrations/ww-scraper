@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ww-scraper local API",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Binds to 127.0.0.1 only. Every /v2 route needs a Bearer token; requests with a non-loopback Host or Origin header are refused."
   },
   "servers": [
