@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-11-28)
 
+- README: evidence at a glance, a 60-second quickstart with a SHA256 check, system and MCP
+  diagrams, and a four-tool benchmark on one local 200-page site
+  ([`bench/compare`](bench/compare/README.md): raw results, configs and hardware recorded).
 - Main content leaves out page furniture. A block named or marked as a sidebar, widget,
   cookie or consent bar, newsletter box, comment thread, related posts, breadcrumbs, pager,
   ad or navigation (class or id, as a whole token or its first or last part; ARIA roles
