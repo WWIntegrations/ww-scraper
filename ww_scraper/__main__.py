@@ -11,6 +11,7 @@
     ww-scraper schedule --task <name> --cron @daily                 (prints only)
     ww-scraper task save <name> <actor> --input '<json>' | task list | task run <name>
     ww-scraper mcp [--read-only] [--allow-host H]   MCP server on stdio for a local agent (opt-in)
+    ww-scraper doctor [--json]            check Python, storage, browser and settings (offline)
     ww-scraper testsite [--port 8766]     local fixture website for demos/tests
     ww-scraper "<query>" [...]            v0.1 media search (unchanged)
 
@@ -28,7 +29,7 @@ from . import search
 from .actor import loads_strict
 
 COMMANDS = {"run", "actors", "export", "serve", "schedule", "testsite", "init", "runs", "report",
-            "purge", "task", "mcp"}
+            "purge", "task", "mcp", "doctor"}
 
 
 def _legacy(argv) -> int:
@@ -83,6 +84,10 @@ def _parser():
     common(r)
 
     sub.add_parser("actors", help="list actors")
+
+    dr = sub.add_parser("doctor", help="check Python, storage, browser and settings; no network")
+    dr.add_argument("--storage", default=None, help="storage dir (default ./storage or $WW_SCRAPER_STORAGE_DIR)")
+    dr.add_argument("--json", action="store_true", help="print the results as JSON")
 
     i = sub.add_parser("init", help="write a starting point for your own actor (one .py file)")
     i.add_argument("name", help="actor name, e.g. price-watch")
@@ -290,6 +295,12 @@ def main(argv=None) -> int:
             fields = ", ".join(f"{k}{'*' if k in req else ''}" for k in props)
             print(f"{act.name:26s} {act.description}\n{'':26s} input: {fields}")
         return 0
+
+    if a.cmd == "doctor":
+        from .doctor import render_text, run_checks
+        results = run_checks(a.storage)
+        print(json.dumps(results, indent=2) if a.json else render_text(results))
+        return 1 if any(r["status"] == "fail" for r in results) else 0
 
     if a.cmd == "init":
         from .plugins import PluginError, scaffold

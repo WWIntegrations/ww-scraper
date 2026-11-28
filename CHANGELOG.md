@@ -14,6 +14,16 @@
   in nine layouts, precision went from 91.5% to 99.9% and boilerplate from 50.2 to 0.3 words
   per page, recall stayed 100% (trafilatura 2.4.0 on the same pages: 99.6%, 2.2 words,
   99.8% recall). Extraction takes 0.87 ms per page instead of 1.03 ms.
+- `ww-scraper doctor [--json] [--storage DIR]` checks, in 0.2 s and without opening a network
+  connection, what a run would otherwise find out halfway: Python and package versions,
+  whether the storage directory can be written (one probe file, removed) and how much disk
+  is free, which Chrome `"render": true` would use and whether it answers `--version` (a
+  `WW_SCRAPER_CHROME` that points nowhere is a failure, not a silent fallback), the osmium
+  package and `WW_SCRAPER_OSM_DIR` for `osmFile`, the User-Agent sent, proxy variables
+  (ignored by design, reported so a crawl that cannot connect is explained), the API token
+  and the webhook allowlist and secret. Secrets and proxy URLs are reported as set or not,
+  never printed; text from the environment is made printable. Exit code 1 when a check
+  fails. Before, `ww-scraper doctor` was taken as a media search for the word "doctor".
 
 ## 0.10.0 (2026-11-28)
 
