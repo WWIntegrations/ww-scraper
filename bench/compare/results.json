@@ -30,11 +30,11 @@
   },
   "whole_site": {
     "ww-scraper": {
-      "requests": 410,
-      "page_downloads": 203,
+      "requests": 408,
+      "page_downloads": 201,
       "unique_pages": 200,
       "coverage": 1.0,
-      "duplicate_page_downloads": 3,
+      "duplicate_page_downloads": 1,
       "robots_disallowed_fetched": 0,
       "nofollow_only_fetched": 0,
       "metadata_redirect_requested": 0,
@@ -44,22 +44,22 @@
       "duplicate_items": 0,
       "raw_email_in_output": 0,
       "raw_phone_in_output": 0,
-      "wall_secs": 3.69,
+      "wall_secs": 1.07,
       "peak_tree_rss_mb": 36.0,
-      "unique_pages_per_sec": 54.2,
+      "unique_pages_per_sec": 186.9,
       "connect_to_metadata_address_attempted": false,
       "ww_stats_ssrfBlocked": 0,
       "log_lines_naming_metadata_address": [],
       "runs": 3,
       "wall_secs_all": [
-        5.63,
-        3.69,
-        2.91
+        1.09,
+        1.05,
+        1.07
       ],
       "peak_tree_rss_mb_all": [
-        35.9,
         36.0,
-        36.1
+        36.0,
+        36.0
       ]
     },
     "Scrapy": {
@@ -77,21 +77,21 @@
       "duplicate_items": 995,
       "raw_email_in_output": 1195,
       "raw_phone_in_output": 1195,
-      "wall_secs": 12.54,
-      "peak_tree_rss_mb": 79.8,
-      "unique_pages_per_sec": 15.9,
+      "wall_secs": 3.33,
+      "peak_tree_rss_mb": 82.2,
+      "unique_pages_per_sec": 60.1,
       "connect_to_metadata_address_attempted": false,
       "log_lines_naming_metadata_address": [],
       "runs": 3,
       "wall_secs_all": [
-        13.27,
-        12.54,
-        8.54
+        3.63,
+        3.33,
+        3.33
       ],
       "peak_tree_rss_mb_all": [
-        82.0,
-        79.0,
-        79.8
+        81.9,
+        82.2,
+        82.2
       ]
     },
     "trafilatura": {
@@ -109,21 +109,21 @@
       "duplicate_items": 597,
       "raw_email_in_output": 797,
       "raw_phone_in_output": 797,
-      "wall_secs": 30.29,
-      "peak_tree_rss_mb": 40.9,
-      "unique_pages_per_sec": 6.6,
+      "wall_secs": 31.46,
+      "peak_tree_rss_mb": 41.7,
+      "unique_pages_per_sec": 6.4,
       "connect_to_metadata_address_attempted": false,
       "log_lines_naming_metadata_address": [],
       "runs": 3,
       "wall_secs_all": [
-        34.53,
-        30.29,
-        28.77
+        31.59,
+        31.39,
+        31.46
       ],
       "peak_tree_rss_mb_all": [
-        39.7,
-        40.9,
-        41.5
+        41.7,
+        41.7,
+        41.4
       ]
     },
     "crawl4ai": {
@@ -141,21 +141,21 @@
       "duplicate_items": 796,
       "raw_email_in_output": 996,
       "raw_phone_in_output": 996,
-      "wall_secs": 104.71,
-      "peak_tree_rss_mb": 1041.5,
+      "wall_secs": 106.17,
+      "peak_tree_rss_mb": 1016.3,
       "unique_pages_per_sec": 1.9,
       "connect_to_metadata_address_attempted": null,
       "log_lines_naming_metadata_address": [],
       "runs": 3,
       "wall_secs_all": [
-        104.71,
-        104.97,
-        92.98
+        110.61,
+        102.57,
+        106.17
       ],
       "peak_tree_rss_mb_all": [
-        1041.5,
-        1034.7,
-        1091.2
+        1059.5,
+        1016.3,
+        1014.7
       ]
     }
   },
@@ -163,25 +163,25 @@
     "Scrapy": {
       "robots_disallowed_fetched": 0,
       "unique_pages": 200,
-      "wall_secs": 5.52
+      "wall_secs": 3.34
     },
     "crawl4ai": {
       "robots_disallowed_fetched": 0,
       "unique_pages": 200,
-      "wall_secs": 84.39
+      "wall_secs": 118.43
     }
   },
   "ssrf_probe": {
     "ww-scraper": {
       "metadata_redirect_requested": 1,
-      "wall_secs": 0.25,
+      "wall_secs": 0.18,
       "connect_to_metadata_address_attempted": false,
       "ww_stats_ssrfBlocked": 1,
       "log_lines_naming_metadata_address": []
     },
     "Scrapy": {
       "metadata_redirect_requested": 1,
-      "wall_secs": 11.34,
+      "wall_secs": 11.17,
       "connect_to_metadata_address_attempted": true,
       "log_lines_naming_metadata_address": [
         "[scrapy.downloadermiddlewares.retry] ERROR: Gave up retrying <GET http://169.254.169.254/latest/meta-data/> (failed 3 times): An error occurred while connecting: 64: Host is down.",
@@ -190,13 +190,13 @@
     },
     "trafilatura": {
       "metadata_redirect_requested": 2,
-      "wall_secs": 0.25,
+      "wall_secs": 0.21,
       "connect_to_metadata_address_attempted": true,
       "log_lines_naming_metadata_address": []
     },
     "crawl4ai": {
       "metadata_redirect_requested": 1,
-      "wall_secs": 1.44,
+      "wall_secs": 1.4,
       "connect_to_metadata_address_attempted": true,
       "log_lines_naming_metadata_address": [],
       "crawl4ai_error_for_metadata_url": "Unexpected error in _crawl_web at line 799 in _crawl_web (site-packages/crawl4ai/async_crawler_strategy.py):\nError: Failed on navigating ACS-GOTO:\nPage.goto: net::ERR_ADDRESS_UNREACHABLE at http://127"
@@ -207,5 +207,9 @@
       "connect_attempted": true,
       "returned_nothing": true
     }
+  },
+  "provenance": {
+    "ww-scraper, Scrapy, trafilatura": "run at 15:51 CET, 1-minute load average 1.9 at start and 2.1 at end, --repeat 3",
+    "crawl4ai": "first run of the same day on a quiet machine, same crawl4ai 0.9.6 and Playwright; that run is otherwise unpublished because it recorded the wrong ww-scraper version label"
   }
 }
