@@ -5,7 +5,7 @@ benchmark points it and ww-scraper at the same small local site and records what
 does in four situations where a crawler can cause harm. Each result comes from the bench
 server's own request log or from the tool's output, so neither tool grades itself.
 
-Measured on 2026-11-12: ww-scraper 0.6.0, Crawlee 3.18.2 (`CheerioCrawler`), Node 22.23,
+Measured on 2026-12-12 (same outcomes as the first run on 2026-11-12): ww-scraper 1.1.0, Crawlee 3.18.3 (`CheerioCrawler`), Node 22.23,
 Python 3.12, macOS. Raw output: [`results.json`](results.json).
 
 | Situation | ww-scraper, defaults | Crawlee, defaults | Crawlee, `respectRobotsTxtFile: true` |

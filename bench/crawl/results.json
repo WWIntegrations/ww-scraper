@@ -1,11 +1,12 @@
 {
+  "date": "2026-12-12",
   "environment": {
     "python": "3.12.13",
     "node": "v22.23.4",
     "os": "macOS-26.1",
     "cpu": "arm64",
-    "ww_scraper": "0.9.0",
-    "crawlee": "3.18.2",
+    "ww_scraper": "1.1.0",
+    "crawlee": "3.18.3",
     "site_pages": 500,
     "server_latency_secs": 0.01
   },
@@ -20,14 +21,14 @@
       "robots_disallowed_fetched": 0,
       "nofollow_only_fetched": 0,
       "peak_concurrent_requests": 1,
-      "server_span_secs": 60.01,
+      "server_span_secs": 60.0,
       "requests_per_sec": 1.0,
       "items": 55,
       "unique_page_items": 53,
       "duplicate_items": 0,
-      "wall_secs": 60.13,
-      "cpu_secs": 0.31,
-      "peak_rss_mb": 35.4
+      "wall_secs": 60.17,
+      "cpu_secs": 0.35,
+      "peak_rss_mb": 33.5
     },
     "Crawlee CheerioCrawler": {
       "requests": 65,
@@ -38,15 +39,15 @@
       "redirect_hops": 5,
       "robots_disallowed_fetched": 5,
       "nofollow_only_fetched": 0,
-      "peak_concurrent_requests": 10,
-      "server_span_secs": 0.14,
-      "requests_per_sec": 453.5,
+      "peak_concurrent_requests": 8,
+      "server_span_secs": 0.23,
+      "requests_per_sec": 284.2,
       "items": 60,
       "unique_page_items": 53,
       "duplicate_items": 0,
-      "wall_secs": 1.93,
-      "cpu_secs": 0.97,
-      "peak_rss_mb": 178.0
+      "wall_secs": 2.3,
+      "cpu_secs": 1.51,
+      "peak_rss_mb": 177.4
     }
   },
   "matched (10 in flight, robots on, whole site)": {
@@ -60,14 +61,14 @@
       "robots_disallowed_fetched": 0,
       "nofollow_only_fetched": 0,
       "peak_concurrent_requests": 10,
-      "server_span_secs": 1.42,
-      "requests_per_sec": 712.8,
+      "server_span_secs": 1.52,
+      "requests_per_sec": 663.0,
       "items": 502,
       "unique_page_items": 500,
       "duplicate_items": 0,
-      "wall_secs": 1.51,
-      "cpu_secs": 0.73,
-      "peak_rss_mb": 34.9,
+      "wall_secs": 1.67,
+      "cpu_secs": 1.13,
+      "peak_rss_mb": 35.1,
       "runs": 3
     },
     "Crawlee CheerioCrawler": {
@@ -80,14 +81,14 @@
       "robots_disallowed_fetched": 0,
       "nofollow_only_fetched": 10,
       "peak_concurrent_requests": 10,
-      "server_span_secs": 4.41,
-      "requests_per_sec": 683.8,
+      "server_span_secs": 5.85,
+      "requests_per_sec": 515.0,
       "items": 2512,
       "unique_page_items": 500,
       "duplicate_items": 2000,
-      "wall_secs": 5.86,
-      "cpu_secs": 5.33,
-      "peak_rss_mb": 390.1,
+      "wall_secs": 7.58,
+      "cpu_secs": 9.04,
+      "peak_rss_mb": 386.8,
       "runs": 3
     }
   }
