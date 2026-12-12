@@ -38,8 +38,9 @@ into CSV as a live formula. ww-scraper did none of the four.
 [`bench/crawl`](../bench/crawl/README.md) crawls a generated 500-page site where every page
 is also linked as a print view, with tracking parameters, with a trailing slash and through a
 redirecting old path. With the same budget for both (10 requests in flight), ww-scraper
-downloaded 508 pages and passed on 0 duplicates in 1.5 s and 35 MB; Crawlee downloaded 2,500,
-passed on 2,000 duplicates, followed links from a `nofollow` page, and took 5.9 s and 390 MB.
+downloaded 508 pages and passed on 0 duplicates in 1.7 s and 35 MB; Crawlee downloaded 2,500,
+passed on 2,000 duplicates, followed links from a `nofollow` page, and took 7.6 s and 387 MB
+(measured 2026-12-12, ww-scraper 1.1.0, Crawlee 3.18.3).
 
 ### Against the hosted platform itself
 

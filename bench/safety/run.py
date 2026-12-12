@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
 import io
 import json
 import os
@@ -168,6 +169,7 @@ def main():
     cv = json.loads((Path(a.crawlee_dir) / "node_modules/crawlee/package.json").read_text())["version"]
     with tempfile.TemporaryDirectory() as tmp:
         results = {
+            "date": datetime.date.today().isoformat(),
             "environment": {"python": platform.python_version(), "node": subprocess.run(
                 ["node", "--version"], capture_output=True, text=True).stdout.strip(),
                 "os": platform.platform(terse=True), "ww_scraper": WW_VERSION, "crawlee": cv,

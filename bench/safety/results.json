@@ -1,10 +1,11 @@
 {
+  "date": "2026-12-12",
   "environment": {
     "python": "3.12.13",
     "node": "v22.23.4",
     "os": "macOS-26.1",
-    "ww_scraper": "0.6.0",
-    "crawlee": "3.18.2",
+    "ww_scraper": "1.1.0",
+    "crawlee": "3.18.3",
     "retry_after_secs": 4
   },
   "ww-scraper (defaults)": {

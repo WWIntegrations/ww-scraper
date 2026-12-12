@@ -30,11 +30,11 @@ Nothing is taken from what a tool reports about itself. Proxy variables are remo
 the environment of every tool, because a proxy would make the connection on a tool's behalf
 (and trafilatura switches its SSRF filter off when one is set).
 
-Measured on 2026-11-28: Apple M2, 16 GB, macOS-26.1, Python 3.12.13. ww-scraper 0.10.0, Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.65.2). Wall time, pages per
+Measured on 2026-12-12 (previous run 2026-11-28): Apple M2, 16 GB, macOS-26.1, Python 3.12.13. ww-scraper 1.1.0, Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.66.0). Times come from a quiet laptop (1-minute load average 1.9 when the run started, 2.1 when it ended): ww-scraper, Scrapy and trafilatura from that run, median of 3. crawl4ai needs a browser, so its row comes from a quiet run earlier the same day with the same crawl4ai 0.9.6 and Playwright 1.66.0; `provenance` in results.json records which run each tool comes from. Wall time, pages per
 second and memory are the median of 3 runs (each run's value is in `results.json`);
 the counts are those of the first run. Raw output: [`results.json`](results.json).
 
-| | ww-scraper 0.10.0 | Scrapy 2.20.0 | trafilatura 2.4.0 | crawl4ai 0.9.6 |
+| | ww-scraper 1.1.0 | Scrapy 2.20.0 | trafilatura 2.4.0 | crawl4ai 0.9.6 |
 |---|---|---|---|---|
 | Pages found (of 200) | 200 | 200 | 200 | 200 |
 | Page downloads | 201 | 1,195 | 1,564 | 996 |
@@ -46,9 +46,9 @@ the counts are those of the first run. Raw output: [`results.json`](results.json
 | Redirect to `169.254.169.254`: connection attempted | no | yes | yes | yes |
 | Raw e-mail addresses in the output | 0 | 1,195 | 797 | 996 |
 | Requests in flight at most | 8 | 8 | 1 | 4 |
-| Wall time, median of 3 | 1.20 s | 3.47 s | 28.73 s | 80.10 s |
-| Pages per second | 167 | 57.6 | 7.0 | 2.5 |
-| Peak memory, whole process tree | 36 MB | 82 MB | 42 MB | 1,103 MB |
+| Wall time, median of 3 | 1.07 s | 3.33 s | 31.46 s | 106.17 s |
+| Pages per second | 186.9 | 60.1 | 6.4 | 1.9 |
+| Peak memory, whole process tree | 36 MB | 82 MB | 42 MB | 1,016 MB |
 | Lines of configuration for this job | 2 | 10 | 17 | 16 |
 
 Probe run, starting at `/go/metadata`:
@@ -86,8 +86,8 @@ Each file in [`configs/`](configs) is the whole job for that tool.
 Scrapy and crawl4ai can obey robots.txt; the option is off by default
 (`ROBOTSTXT_OBEY`, `check_robots_txt`). Run once more with it on:
 
-- Scrapy: 0 disallowed pages fetched, 200 of 200 pages found, 3.65 s
-- crawl4ai: 0 disallowed pages fetched, 200 of 200 pages found, 80.80 s
+- Scrapy: 0 disallowed pages fetched, 200 of 200 pages found, 5.52 s
+- crawl4ai: 0 disallowed pages fetched, 200 of 200 pages found, 84.39 s
 
 ## What it does not say
 

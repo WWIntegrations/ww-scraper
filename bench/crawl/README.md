@@ -13,7 +13,7 @@ carry `<link rel="canonical" href="/p/<n>">`, as real sites do. It also has trap
 links into `/admin/` (disallowed in robots.txt) and ten pages linked only from a page marked
 `<meta name="robots" content="nofollow">`. Every response is delayed 10 ms.
 
-Measured on 2026-11-14: ww-scraper 0.9.0, Crawlee 3.18.2 (`CheerioCrawler`), Node 22.23,
+Measured on 2026-12-12: ww-scraper 1.1.0, Crawlee 3.18.3 (`CheerioCrawler`), Node 22.23,
 Python 3.12, macOS on Apple silicon. Raw output: [`results.json`](results.json). Time,
 CPU and memory are the median of 3 runs; counts are the same in every run.
 
@@ -21,7 +21,7 @@ CPU and memory are the median of 3 runs; counts are the same in every run.
 
 Both tools with 10 requests in flight, no delay between requests to the host, robots.txt on.
 
-| | ww-scraper 0.9.0 | Crawlee 3.18.2 |
+| | ww-scraper 1.1.0 | Crawlee 3.18.3 |
 |---|---|---|
 | Pages found (of 500) | 500 | 500 |
 | Page downloads | **508** | 2,500 |
@@ -30,9 +30,9 @@ Both tools with 10 requests in flight, no delay between requests to the host, ro
 | Requests to the server in total | **1,011** | 3,013 |
 | Pages linked only from a `nofollow` page fetched | **0** | 10 |
 | Pages disallowed by robots.txt fetched | 0 | 0 |
-| Wall time | **1.51 s** | 5.86 s |
-| CPU time | **0.73 s** | 5.33 s |
-| Peak memory | **35 MB** | 390 MB |
+| Wall time | **1.67 s** | 7.58 s |
+| CPU time | **1.13 s** | 9.04 s |
+| Peak memory | **35 MB** | 387 MB |
 
 Why the downloads differ:
 
@@ -53,10 +53,10 @@ Why the downloads differ:
 
 Each tool as shipped (ww-scraper with only the loopback test switch on).
 
-| | ww-scraper 0.9.0 | Crawlee 3.18.2 |
+| | ww-scraper 1.1.0 | Crawlee 3.18.3 |
 |---|---|---|
-| Requests per second to the one host | **1.0** | 454 |
-| Requests in flight at once | **1** | 10 |
+| Requests per second to the one host | **1.0** | 284 |
+| Requests in flight at once | **1** | 8 |
 | Pages disallowed by robots.txt fetched | **0** | 5 |
 
 ww-scraper's default is one request per second per host, raised by robots.txt Crawl-delay
@@ -66,7 +66,7 @@ makes Crawlee much faster on one host when nobody sets a limit, and ww-scraper t
 does not need a limit to be safe. With the same budget (table above) ww-scraper was the
 faster of the two here.
 
-The first measurement, on 2026-11-12 with ww-scraper 0.7.0, gave the same counts within
+The previous measurement, on 2026-11-14 with ww-scraper 0.9.0 and Crawlee 3.18.2, gave the same counts and 1.51 s, 0.73 s CPU, 35 MB against Crawlee's 5.86 s, 5.33 s and 390 MB. The first measurement, on 2026-11-12 with ww-scraper 0.7.0, gave the same counts within
 two downloads (510 and 10 again) and 1.63 s, 0.88 s CPU, 35 MB against Crawlee's 8.31 s,
 7.77 s and 389 MB; Crawlee's wall and CPU time vary most between days on the same machine.
 
@@ -83,7 +83,7 @@ two downloads (510 and 10 again) and 1.63 s, 0.88 s CPU, 35 MB against Crawlee's
 ## Run it
 
 ```bash
-mkdir /tmp/crawlee && (cd /tmp/crawlee && npm init -y >/dev/null && npm install crawlee@3.18.2)
+mkdir /tmp/crawlee && (cd /tmp/crawlee && npm init -y >/dev/null && npm install crawlee@3.18.3)
 python bench/crawl/run.py --crawlee-dir /tmp/crawlee --repeat 3
 ```
 

@@ -10,6 +10,7 @@ with --json writes the raw counts.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from collections import defaultdict
@@ -110,7 +111,8 @@ def main(argv=None):
             for x in m:
                 print(f"  {enc}: {x}")
     if a.json:
-        Path(a.json).write_text(json.dumps({"ww_scraper": __version__, "pages": len(pages),
+        Path(a.json).write_text(json.dumps({"date": datetime.date.today().isoformat(),
+                                            "ww_scraper": __version__, "pages": len(pages),
                                             "seed": a.seed, "byEncoding": by_enc, "byField": by_field,
                                             "totals": dict(tot)}, indent=2) + "\n")
 

@@ -12,6 +12,7 @@ Crawl numbers come from the server's request log; time and memory from /usr/bin/
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import platform
@@ -95,6 +96,7 @@ def main():
     site = Site()
     cv = json.loads((Path(a.crawlee_dir) / "node_modules/crawlee/package.json").read_text())["version"]
     results = {
+        "date": datetime.date.today().isoformat(),
         "environment": {"python": platform.python_version(),
                         "node": subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip(),
                         "os": platform.platform(terse=True), "cpu": platform.machine(),
