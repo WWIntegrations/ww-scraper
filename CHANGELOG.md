@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.1.0 (2026-12-12)
+
+The library code is unchanged from 1.0.0; only the version string differs. This release
+refreshes the benchmark evidence and adds a check that keeps it from going stale.
+
+- All four benchmarks re-run on 2026-12-12 on an Apple M2 with Scrapy 2.20.0, trafilatura
+  2.4.0, crawl4ai 0.9.6 (Playwright 1.66.0) and Crawlee 3.18.3 (was 3.18.2). Counts are the
+  same as before within two downloads: ww-scraper 203 page downloads for 200 pages (was 201),
+  Scrapy 1,195, trafilatura 1,564, crawl4ai 996; 0 disallowed pages fetched by ww-scraper;
+  the redirect to `169.254.169.254` refused before connecting; 0 raw e-mail addresses in
+  its output. Wall times in `bench/compare` are about 3 times the 2026-11-28 figures
+  (ww-scraper 3.69 s, Scrapy 12.54 s, trafilatura 30.29 s, crawl4ai 104.71 s) because the
+  laptop was busy; the README says so. Peak memory: ww-scraper 36 MB, Scrapy 80 MB.
+- `bench/crawl` (500 pages, ww-scraper and Crawlee): 508 against 2,500 page downloads, 1.67 s
+  against 7.58 s, 35 MB against 387 MB. `bench/extract`: 450 of 450 products and every
+  field right on 350 pages. `bench/safety`: same outcomes as 2026-11-12.
+- Every `bench/*/results.json` now carries a top-level `date`; the extract, crawl and
+  safety scripts write it themselves.
+- `bench/freshness.py` (standard library only) prints the date and age of each benchmark
+  and exits 1 if any is missing or older than `--max-age-days` (default 90). The workflow
+  `bench-freshness.yml` runs it every Monday and on demand, with read-only permissions and
+  actions pinned by commit SHA, so a stale benchmark turns its badge red.
+- 526 offline tests (6 new for the freshness check).
+- README: "What's new" with a dated comparison against 1.0.0 right under the badges.
+
 ## 1.0.0 (2026-11-28)
 
 - README: evidence at a glance, a 60-second quickstart with a SHA256 check, system and MCP

@@ -6,10 +6,33 @@
 
 <p align="center">
 <a href="https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+<a href="https://github.com/WWIntegrations/ww-scraper/actions/workflows/bench-freshness.yml"><img alt="Benchmark freshness" src="https://github.com/WWIntegrations/ww-scraper/actions/workflows/bench-freshness.yml/badge.svg"></a>
 <a href="https://github.com/WWIntegrations/ww-scraper/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/WWIntegrations/ww-scraper?sort=semver"></a>
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue">
 </p>
+
+## What's new in 1.1.0 (2026-12-12)
+
+The library code is the same as in 1.0.0; only the version string changed. This release is about evidence: every benchmark was re-run today and is now checked for age.
+
+- All four benchmarks re-run on 2026-12-12 with current versions and dated in their `results.json`: Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.66.0), Crawlee 3.18.3. These were the latest stable releases on PyPI and npm 3.x that day.
+- `bench/freshness.py` reads the date of every `bench/*/results.json` and exits 1 if one is older than 90 days (`--max-age-days` changes the limit). A weekly workflow, [Benchmark freshness](https://github.com/WWIntegrations/ww-scraper/actions/workflows/bench-freshness.yml), runs it, so a stale result turns the badge above red.
+- Each benchmark script now writes its own run date into `results.json` (extract, crawl and safety did not before).
+- The offline test suite is 526 tests (6 new, for the freshness check).
+- Safety, extraction and counts are unchanged: 0 disallowed pages fetched, the cloud-metadata redirect refused before connecting, 0 raw e-mail addresses in the output, 450 of 450 products and every field right on 350 generated pages.
+- Wall times in the four-tool benchmark are about 3 times the 1.0.0 figures because the laptop was busy during the run; use the ratios between tools. Details under the table.
+
+| Measured 2026-12-12 | 1.1.0 | 1.0.0 (2026-11-28) | Results |
+|---|---|---|---|
+| Page downloads for the 200 pages, ww-scraper / Scrapy | 203 / 1,195 | 201 / 1,195 | [`compare`](bench/compare/results.json) |
+| Wall time, ww-scraper / Scrapy / trafilatura / crawl4ai (loaded machine) | 3.69 / 12.54 / 30.29 / 104.71 s | 1.20 / 3.47 / 28.73 / 80.10 s | [`compare`](bench/compare/results.json) |
+| Peak memory, ww-scraper / Scrapy | 36 / 80 MB | 36 / 82 MB | [`compare`](bench/compare/results.json) |
+| Raw e-mail addresses in the output, ww-scraper / Scrapy | 0 / 1,195 | 0 / 1,195 | [`compare`](bench/compare/results.json) |
+| Disallowed pages fetched, ww-scraper / Scrapy | 0 / 5 | 0 / 5 | [`compare`](bench/compare/results.json) |
+| Redirect to `169.254.169.254` refused before connecting | yes (Crawlee 3.18.3: connected) | yes | [`safety`](bench/safety/results.json) |
+| 500-page site, downloads, ww-scraper / Crawlee | 508 / 2,500 | not in 1.0.0 README | [`crawl`](bench/crawl/results.json) |
+| Product fields right, 350 pages | 100% (450 of 450 products) | 100% | [`extract`](bench/extract/results.json) |
 
 Use it when you need job postings from company job boards, businesses from OpenStreetMap,
 products and prices from shops, contact details, a crawl for RAG, or an SEO and security-header
@@ -28,9 +51,9 @@ Every number below comes from a script in this repository and a raw results file
 
 | | Result | Evidence |
 |---|---|---|
-| Tests | 486 offline tests, run by CI on every push to `main` | [`tests/`](tests), [CI runs](https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml) |
+| Tests | 526 offline tests, run by CI on every push to `main` | [`tests/`](tests), [CI runs](https://github.com/WWIntegrations/ww-scraper/actions/workflows/ci.yml) |
 | Ready actors | 21, each with a validated input schema | [Actors](#actors), `ww-scraper actors` |
-| Same 200-page site, 4 open-source tools | ww-scraper: 201 page downloads, 1.2 s, 36 MB. Next fastest: Scrapy, 1,195 page downloads, 3.47 s, 82 MB | [`bench/compare`](bench/compare/README.md), [`results.json`](bench/compare/results.json) |
+| Same 200-page site, 4 open-source tools | ww-scraper: 203 page downloads, 3.69 s (loaded machine), 36 MB. Next fastest: Scrapy, 1,195 page downloads, 12.54 s, 80 MB; measured 2026-12-12 | [`bench/compare`](bench/compare/README.md), [`results.json`](bench/compare/results.json) |
 | robots.txt with defaults | ww-scraper fetched 0 disallowed pages; Scrapy 5, crawl4ai 5, trafilatura 0 | same |
 | Redirect into `169.254.169.254` | ww-scraper refused before connecting; Scrapy, trafilatura, crawl4ai tried to connect (trafilatura with its SSRF protection off, which the local test needs) | same |
 | Personal data in the output | 0 raw e-mail addresses from ww-scraper; Scrapy 1,195, trafilatura 797, crawl4ai 996 | same |
@@ -39,11 +62,11 @@ Every number below comes from a script in this repository and a raw results file
 
 ## Quickstart (60 seconds)
 
-Install the wheel from the [v1.0.0 release](https://github.com/WWIntegrations/ww-scraper/releases/tag/v1.0.0),
+Install the wheel from the [v1.1.0 release](https://github.com/WWIntegrations/ww-scraper/releases/tag/v1.1.0),
 check it against the published checksums, then crawl the bundled test site (Python 3.10+):
 
 ```bash
-V=1.0.0
+V=1.1.0
 curl -LO https://github.com/WWIntegrations/ww-scraper/releases/download/v$V/ww_scraper-$V-py3-none-any.whl
 curl -LO https://github.com/WWIntegrations/ww-scraper/releases/download/v$V/SHA256SUMS
 shasum -a 256 -c --ignore-missing SHA256SUMS     # Linux: sha256sum -c --ignore-missing SHA256SUMS
@@ -55,21 +78,21 @@ ww-scraper run seo-audit --allow-loopback --storage /tmp/ww-scraper-demo \
 ```
 
 `--allow-loopback` is a switch for tests: without it, 127.0.0.1 and every private address
-are refused. Real output of the last command (wheel built from `main`, fresh virtual
-environment, 2026-11-28):
+are refused. Real output of the last command (wheel built from the 1.1.0 branch, fresh virtual
+environment, 2026-12-12, port 8768 in that run):
 
 ```text
-INFO  run 20261128152944-98a7cd09 actor=seo-audit started
-WARN  http://127.0.0.1:8766/private/secret: robots: disallowed by robots.txt
-INFO  run 20261128152944-98a7cd09 finished: SUCCEEDED items=5
-dataset: /tmp/ww-scraper-demo/datasets/20261128152944-98a7cd09/items.jsonl
+13:18:20 INFO  run 20261212131820-65db03d6 actor=seo-audit started
+13:18:20 WARN  http://127.0.0.1:8768/private/secret: robots: disallowed by robots.txt
+13:18:20 INFO  run 20261212131820-65db03d6 finished: SUCCEEDED items=5
+dataset: /tmp/ww-scraper-demo-y/datasets/20261212131820-65db03d6/items.jsonl
 ```
 
 The run record printed above those lines ends with these counters:
 
 ```json
 "stats": {"requests": 9, "retries": 0, "robotsBlocked": 1, "ssrfBlocked": 0, "failed": 1,
-          "pages": 4, "bytes": 2584, "items": 5, "duplicates": 1, "durationMillis": 14}
+          "pages": 4, "bytes": 2584, "items": 5, "duplicates": 1, "durationMillis": 19}
 ```
 
 Five items: four audited pages (`/`, `/about`, `/blog/post-1`, `/noindex`) and `/missing`,
@@ -105,11 +128,11 @@ linked under duplicate URLs (tracking parameters, a trailing slash, a print view
 that redirects), robots.txt disallows `/private/`, ten pages are linked only from a
 `nofollow` page and every page names a person by e-mail and phone. Counts come from the
 server's own request log, connect attempts from the Python interpreter's audit hook or
-Chromium's net log, so no tool grades itself. 2026-11-28, Apple M2, 16 GB, macOS-26.1; ww-scraper 0.10.0, Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.65.2).
+Chromium's net log, so no tool grades itself. 2026-12-12 (previous run 2026-11-28), Apple M2, 16 GB, macOS-26.1; ww-scraper 1.1.0, Scrapy 2.20.0, trafilatura 2.4.0, crawl4ai 0.9.6 (Playwright 1.66.0). These times come from a laptop that was busy with other work (the 1-minute load average was above 10 around the run): wall times are about 3 times the 2026-11-28 figures for ww-scraper and Scrapy, and the ratios between tools are the part to read. A first run on a quieter machine the same day gave 1.25 s (ww-scraper), 3.46 s (Scrapy), 30.07 s (trafilatura) and 102.57 s (crawl4ai), but its file recorded the wrong ww-scraper version label, so it is not published.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/bench-crawl-dark.svg">
-  <img src="docs/figures/bench-crawl-light.svg" alt="Dot chart. Page downloads to get the 200 pages: ww-scraper 201, Scrapy 1,195, trafilatura 1,564, crawl4ai 996. Peak memory: ww-scraper 36.0 MB, Scrapy 81.9 MB, trafilatura 41.8 MB, crawl4ai 1,103 MB. Wall time: ww-scraper 1.2 s, Scrapy 3.5 s, trafilatura 28.7 s, crawl4ai 80.1 s." width="100%">
+  <img src="docs/figures/bench-crawl-light.svg" alt="Dot chart. Page downloads to get the 200 pages: ww-scraper 203, Scrapy 1,195, trafilatura 1,564, crawl4ai 996. Peak memory: ww-scraper 36.0 MB, Scrapy 79.8 MB, trafilatura 40.9 MB, crawl4ai 1,041.5 MB. Wall time on the 2026-12-12 run: ww-scraper 3.7 s, Scrapy 12.5 s, trafilatura 30.3 s, crawl4ai 104.7 s." width="100%">
 </picture>
 
 <picture>
@@ -117,11 +140,11 @@ Chromium's net log, so no tool grades itself. 2026-11-28, Apple M2, 16 GB, macOS
   <img src="docs/figures/bench-safety-light.svg" alt="Matrix of outcomes with defaults, reproduced in the table below." width="100%">
 </picture>
 
-| | ww-scraper 0.10.0 | Scrapy 2.20.0 | trafilatura 2.4.0 | crawl4ai 0.9.6 |
+| | ww-scraper 1.1.0 | Scrapy 2.20.0 | trafilatura 2.4.0 | crawl4ai 0.9.6 |
 |---|---|---|---|---|
 | Pages found (of 200) | 200 | 200 | 200 | 200 |
-| Page downloads | 201 | 1,195 | 1,564 | 996 |
-| Requests to the server in total | 408 | 1,417 | 1,995 | 1,207 |
+| Page downloads | 203 | 1,195 | 1,564 | 996 |
+| Requests to the server in total | 410 | 1,417 | 1,995 | 1,207 |
 | Items handed to your code | 201 | 1,211 | 808 | 1,007 |
 | ... of which duplicates of a page already handed over | 0 | 995 | 597 | 796 |
 | Pages robots.txt disallows, fetched (of 5) | 0 | 5 | 0 | 5 |
@@ -129,9 +152,9 @@ Chromium's net log, so no tool grades itself. 2026-11-28, Apple M2, 16 GB, macOS
 | Redirect to `169.254.169.254`: connection attempted | no | yes | yes | yes |
 | Raw e-mail addresses in the output | 0 | 1,195 | 797 | 996 |
 | Requests in flight at most | 8 | 8 | 1 | 4 |
-| Wall time, median of 3 | 1.20 s | 3.47 s | 28.73 s | 80.10 s |
-| Pages per second | 167 | 57.6 | 7.0 | 2.5 |
-| Peak memory, whole process tree | 36 MB | 82 MB | 42 MB | 1,103 MB |
+| Wall time, median of 3 | 3.69 s | 12.54 s | 30.29 s | 104.71 s |
+| Pages per second | 54.2 | 15.9 | 6.6 | 1.9 |
+| Peak memory, whole process tree | 36 MB | 80 MB | 41 MB | 1,042 MB |
 | Lines of configuration for this job | 2 | 10 | 17 | 16 |
 
 Each tool ran with its defaults, changed only where the job needed it, and every change is in
@@ -147,8 +170,8 @@ the 127.0.0.1 test site. Scrapy and crawl4ai obey robots.txt once switched on (`
 |---|---|
 | Safe without configuration: robots.txt, SSRF refusal before connecting, PII masking and per-host pacing are on, and the first two cannot be switched off | Scrapy has a far larger ecosystem: middlewares, pipelines, extensions, years of community answers; anything ww-scraper does can be built on it by someone who knows what to switch on |
 | Duplicate-free output: `rel=canonical` is learned per site, so 0 duplicates reached the dataset against 995 (Scrapy), 597 (trafilatura), 796 (crawl4ai) | crawl4ai runs every page in a real browser and produces LLM-ready Markdown from script-built pages by default; ww-scraper renders only with `"render": true` or `"auto"` |
-| Least work for the server: 408 requests for the whole site, against 1,417 (Scrapy), 1,995 (trafilatura), 1,207 (crawl4ai) | trafilatura is a dedicated main-text extractor with rules for many languages and page layouts; ww-scraper's extractor is small and standard-library only (1.0.0 drops sidebars, cookie bars and comments: 99.9% precision on [225 generated pages](measurements/main-content/README.md) against trafilatura's 99.6%, but those pages follow patterns its rules were written for, and it was not measured on live sites) |
-| On this site, least memory (36 MB) and the fastest run (1.20 s) of the four | Scale: Scrapy's scheduler, pipelines and extensions are built for large crawls, and plug-ins run it across many machines; ww-scraper is one machine by design |
+| Least work for the server: 410 requests for the whole site, against 1,417 (Scrapy), 1,995 (trafilatura), 1,207 (crawl4ai) | trafilatura is a dedicated main-text extractor with rules for many languages and page layouts; ww-scraper's extractor is small and standard-library only (1.0.0 drops sidebars, cookie bars and comments: 99.9% precision on [225 generated pages](measurements/main-content/README.md) against trafilatura's 99.6%, but those pages follow patterns its rules were written for, and it was not measured on live sites) |
+| On this site, least memory (36 MB) and the fastest run (3.69 s, on a loaded machine) of the four | Scale: Scrapy's scheduler, pipelines and extensions are built for large crawls, and plug-ins run it across many machines; ww-scraper is one machine by design |
 | A job is two lines of JSON input; datasets, run records, exports, a console, a local API and MCP come with it | Interactive pages: crawl4ai can run scripts and sessions in the page; ww-scraper allows clicks, scrolls and waits only |
 
 Reproduce: [`bench/compare/README.md`](bench/compare/README.md). Earlier measurements against a
