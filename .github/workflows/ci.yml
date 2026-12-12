@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  tests:
+    name: test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -31,3 +32,13 @@ jobs:
           # the tests only open the bundled 127.0.0.1 site.
           WW_SCRAPER_CHROME_ARGS: --no-sandbox
         run: pytest -q
+
+  # Branch protection requires one check named "test"; this job reports it only when every
+  # Python version above passed (a skipped or cancelled matrix counts as a failure).
+  test:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All Python versions passed
+        run: test "${{ needs.tests.result }}" = "success"
