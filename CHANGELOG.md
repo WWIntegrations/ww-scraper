@@ -7,12 +7,15 @@ refreshes the benchmark evidence and adds a check that keeps it from going stale
 
 - All four benchmarks re-run on 2026-12-12 on an Apple M2 with Scrapy 2.20.0, trafilatura
   2.4.0, crawl4ai 0.9.6 (Playwright 1.66.0) and Crawlee 3.18.3 (was 3.18.2). Counts are the
-  same as before within two downloads: ww-scraper 203 page downloads for 200 pages (was 201),
-  Scrapy 1,195, trafilatura 1,564, crawl4ai 996; 0 disallowed pages fetched by ww-scraper;
-  the redirect to `169.254.169.254` refused before connecting; 0 raw e-mail addresses in
-  its output. Wall times in `bench/compare` are about 3 times the 2026-11-28 figures
-  (ww-scraper 3.69 s, Scrapy 12.54 s, trafilatura 30.29 s, crawl4ai 104.71 s) because the
-  laptop was busy; the README says so. Peak memory: ww-scraper 36 MB, Scrapy 80 MB.
+  same as in 1.0.0: ww-scraper 201 page downloads for 200 pages, Scrapy 1,195, trafilatura
+  1,564, crawl4ai 996; 0 disallowed pages fetched by ww-scraper; the redirect to
+  `169.254.169.254` refused before connecting; 0 raw e-mail addresses in its output. Wall
+  times in `bench/compare` come from a quiet laptop (1-minute load average about 2), median
+  of 3: ww-scraper 1.07 s, Scrapy 3.33 s, trafilatura 31.46 s, crawl4ai 106.17 s (1.0.0:
+  1.20, 3.47, 28.73 and 80.10 s). crawl4ai's row comes from a quiet run earlier the same
+  day with the same versions; `provenance` in results.json records which run each tool
+  comes from. A first run that day on a busy laptop gave ww-scraper and Scrapy about 3
+  times these times and was replaced before the release. Peak memory: ww-scraper 36 MB, Scrapy 82 MB.
 - `bench/crawl` (500 pages, ww-scraper and Crawlee): 508 against 2,500 page downloads, 1.67 s
   against 7.58 s, 35 MB against 387 MB. `bench/extract`: 450 of 450 products and every
   field right on 350 pages. `bench/safety`: same outcomes as 2026-11-12.
