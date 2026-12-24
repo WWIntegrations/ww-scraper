@@ -38,6 +38,8 @@ Use it when you need job postings from company job boards, businesses from OpenS
 products and prices from shops, contact details, a crawl for RAG, or an SEO and security-header
 audit, on your own machine, without proxies, evasion or anything a site has not allowed.
 
+Saving pages for a language model? See [how much HTML costs compared with Markdown](https://wiktorwojtarowicz.pl/html-vs-markdown-for-llm/), measured on 3,131 pages.
+
 ww-scraper gives you, locally and in the open, the primitives of commercial scraping platforms
 (datasets, key-value stores, request queues, actors, runs and a small HTTP API), plus
 twenty-one ready actors, including job postings, places, product catalogs, contact details
