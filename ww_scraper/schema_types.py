@@ -5,6 +5,9 @@ CafeOrCoffeeShop), rarely with LocalBusiness itself, so a check for "is this an
 organisation" has to know the subtypes. The list follows schema.org's LocalBusiness and
 Organization trees; names ending in Business, Store, Shop or Organization pass as well.
 """
+import re
+
+_ADDRESS = re.compile(r"https?://(?:www\.)?schema\.org/", re.I)
 
 ORGANIZATION_TYPES = frozenset("""
 Organization Corporation NGO OnlineBusiness OnlineStore LocalBusiness Airline Consortium
@@ -33,6 +36,13 @@ TennisComplex
 AdultEntertainment AmusementPark ArtGallery Casino ComedyClub MovieTheater NightClub
 Florist PawnShop
 """.split())
+
+def type_names(obj: dict) -> list:
+    """The types of an object by their bare names: "Product" for "https://schema.org/Product" too."""
+    t = obj.get("@type")
+    names = [x.strip() for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)]
+    return [n[m.end():] if (m := _ADDRESS.match(n)) else n for n in names]
+
 
 _SUFFIXES = ("Business", "Store", "Shop", "Organization")
 

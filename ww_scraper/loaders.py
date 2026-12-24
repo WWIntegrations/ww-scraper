@@ -18,15 +18,13 @@ The same chunks are exported with `ww-scraper export <dataset> --format chunks`.
 from __future__ import annotations
 
 import hashlib
-import re
+
+from .extract import fence_after, heading
 
 DEFAULT_CHUNK_SIZE = 2000
 DEFAULT_OVERLAP = 200
 TEXT_FIELDS = ("markdown", "text", "content", "description")
 META_FIELDS = ("url", "finalUrl", "title", "description", "lang", "canonical", "crawledAt")
-
-_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
-_FENCE = re.compile(r"^\s*(```|~~~)")
 
 try:                                   # optional: real LangChain types when available
     from langchain_core.documents import Document as _LCDocument
@@ -58,7 +56,7 @@ def _sections(markdown: str):
     path: list = []
     out = []
     buf: list = []
-    in_fence = False
+    fence = ""
 
     def flush():
         text = "\n".join(buf).strip()
@@ -67,15 +65,14 @@ def _sections(markdown: str):
         buf.clear()
 
     for line in (markdown or "").splitlines():
-        if _FENCE.match(line):
-            in_fence = not in_fence
-        m = None if in_fence else _HEADING.match(line)
-        if m:
+        fence = fence_after(line, fence)
+        found = None if fence else heading(line)
+        if found:
             flush()
-            level = len(m.group(1))
+            level, title = found
             del path[level - 1:]
             path.extend([""] * (level - 1 - len(path)))     # a skipped level stays empty
-            path.append(m.group(2).strip())
+            path.append(title)
         buf.append(line)
     flush()
     return [(p and [h for h in p if h], t) for p, t in out]
@@ -201,13 +198,10 @@ class DatasetLoader(_LCBaseLoader):
         self.chunk_size, self.overlap, self.text_field = chunk_size, overlap, text_field
 
     def _items(self):
-        from .storage import is_run_id, valid_id
-        st = self.storage
-        if valid_id(self.dataset) and (st.root / "datasets" / self.dataset).is_dir():
-            return st.dataset(self.dataset).iter_items()
-        if not is_run_id(self.dataset):
-            return st.named_dataset(self.dataset).iter_items()
-        raise ValueError(f"dataset not found: {self.dataset}")
+        found = self.storage.find_dataset(self.dataset)
+        if found is None:
+            raise ValueError(f"dataset not found: {self.dataset}")
+        return found.iter_items()
 
     def lazy_load(self):
         if self.chunk_size:

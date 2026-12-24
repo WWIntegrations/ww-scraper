@@ -58,6 +58,21 @@ def test_api_does_not_load_actor_paths(storage, tmp_path):
         prepare_run(str(path), {"startUrls": ["https://example.org/"]}, storage)
 
 
+def test_a_report_of_odd_items_and_records(storage):
+    """The names of fields and the keys of records can come from a page, or from whoever has made the storage."""
+    run = "20260101000000-0000000a"
+    storage.save_run({"id": run, "actId": "x", "status": "FAILED", "createdAt": "", "stats": {}, "options": {}})
+    storage.dataset(run).push([{"screenshotKey": "../../etc/passwd", "screenshot": "mine"}, {"screenshotKey": ["a"]},
+                               *({f"<b>{i}": i, "title": f"t{i}"} for i in range(400))])
+    storage.kv(run).set("FAILED_REQUESTS", [{"url": "https://a.test/1", "reason": "HTTP 500"}, "x", None])
+    html = build_report(storage, run)
+    assert html.count("<th>") == 2 + 200 + 1 and "<th>otherFields</th>" in html
+    assert "&lt;b&gt;399" in html and "<b>399" not in html
+    assert "Not fetched (1)" in html and "HTTP 500" in html and "<td>mine</td>" in html and "Items (402 of 402)" in html
+    storage.kv(run).set("FAILED_REQUESTS", {"not": "a list"})
+    assert "Not fetched" not in build_report(storage, run)
+
+
 def test_report_is_self_contained_and_escapes_item_text(site, storage, tmp_path, capsys):
     rec = run_actor("seo-audit", {"startUrls": [site.base + "/"], "minIntervalSecs": 0},
                     storage, allow_loopback=True)

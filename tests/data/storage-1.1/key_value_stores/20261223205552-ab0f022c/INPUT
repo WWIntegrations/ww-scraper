@@ -1,0 +1,17 @@
+{
+  "startUrls": [
+    "http://127.0.0.1:55677/"
+  ],
+  "monitorName": "mine",
+  "maxPages": 50,
+  "maxDepth": 2,
+  "includeUnchanged": false,
+  "conditionalRequests": true,
+  "minIntervalSecs": 0.0,
+  "maxConcurrency": 1,
+  "autoscaleConcurrency": false,
+  "render": false,
+  "waitForSelector": "",
+  "browserActions": [],
+  "redactPii": true
+}

@@ -21,8 +21,8 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from ..actor import MIN_INTERVAL, REDACT, Actor
-from ..schema import STR_OR_NULL
-from ._api import get_json
+from ..schema import NUM_OR_NULL, OBJ, STR, STR_OR_NULL, shape
+from ._api import dig, first, get_json
 
 ATTRIBUTION = "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)"
 # public instances whose robots.txt allows API use (checked 2026-11-12); the main instance
@@ -197,10 +197,13 @@ def read_osm_file(path: Path, tags: list, inside, only_with_website: bool, check
     return out, stamp
 
 
+def _degrees(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) <= 180 else None
+
+
 def normalise(el: dict) -> dict:
-    t = el.get("tags") or {}
-    lat = el.get("lat", (el.get("center") or {}).get("lat"))
-    lon = el.get("lon", (el.get("center") or {}).get("lon"))
+    t = {k: v for k, v in tags.items() if isinstance(v, str)} if isinstance(tags := el.get("tags"), dict) else {}
+    lat, lon = (first(_degrees(el.get(k)), _degrees(dig(el, "center", k))) for k in ("lat", "lon"))
     kind = el.get("type")
     category = next((f"{k}={t[k]}" for k in ("amenity", "shop", "office", "tourism", "leisure", "healthcare",
                                              "craft") if k in t), None)
@@ -220,15 +223,13 @@ def normalise(el: dict) -> dict:
 class Places(Actor):
     ENDPOINTS = ENDPOINTS
     name = "places"
-    version = "1.2.0"
     dataset_schema = {
-        "fields": {"type": "object", "required": ["name", "category", "osmId", "osmUrl", "license", "lat", "lon"],
-                   "properties": {
-                       "name": STR_OR_NULL, "category": STR_OR_NULL, "street": STR_OR_NULL, "houseNumber": STR_OR_NULL,
-                       "postcode": STR_OR_NULL, "city": STR_OR_NULL, "lat": {"type": ["number", "null"]},
-                       "lon": {"type": ["number", "null"]}, "phone": STR_OR_NULL, "email": STR_OR_NULL,
-                       "website": STR_OR_NULL, "openingHours": STR_OR_NULL, "osmUrl": {"type": "string"},
-                       "osmId": {"type": "string"}, "tags": {"type": "object"}, "license": {"type": "string"}}},
+        "fields": shape("name category osmId osmUrl license lat lon",
+                        name=STR_OR_NULL, category=STR_OR_NULL, brand=STR_OR_NULL, street=STR_OR_NULL,
+                        houseNumber=STR_OR_NULL, postcode=STR_OR_NULL, city=STR_OR_NULL, country=STR_OR_NULL,
+                        lat=NUM_OR_NULL, lon=NUM_OR_NULL, phone=STR_OR_NULL, email=STR_OR_NULL, website=STR_OR_NULL,
+                        openingHours=STR_OR_NULL, cuisine=STR_OR_NULL, wheelchair=STR_OR_NULL, osmUrl=STR, osmId=STR,
+                        tags=OBJ, license=STR),
         "views": {"overview": {"title": "Overview", "fields": ["name", "category", "street", "houseNumber", "postcode",
                                                                 "city", "website", "phone", "openingHours", "osmUrl"]}},
     }
@@ -321,9 +322,12 @@ class Places(Actor):
             hint = ("" if own else f"; the public instance may be down: set the endpoint input or "
                     f"{ENV_ENDPOINTS} to another Overpass server you are allowed to use")
             raise RuntimeError("Overpass API: " + "; ".join(errors) + hint)
-        remark = (data or {}).get("remark")
-        if remark and "error" in remark.lower():
+        remark = dig(data, "remark")
+        remark = remark if isinstance(remark, str) else ""
+        if "error" in remark.lower():
             raise RuntimeError(f"Overpass API: {remark[:300]}")
+        if not isinstance(dig(data, "elements"), list):
+            raise RuntimeError(f"Overpass API: {endpoint} gave an answer without elements")
         source = {"endpoint": endpoint, "query": query}
         if remark:
             source["remark"] = remark[:300]
@@ -331,16 +335,17 @@ class Places(Actor):
 
     def _finish(self, ctx, inp, data, source):
         items, seen = [], set()
-        for el in (data or {}).get("elements", []):
-            if not isinstance(el, dict) or (el.get("type"), el.get("id")) in seen:
+        for el in data["elements"]:
+            if not isinstance(el, dict) or (one := f"{el.get('type')}/{el.get('id')}") in seen:
                 continue
-            seen.add((el.get("type"), el.get("id")))
+            seen.add(one)
             rec = normalise(el)
             if inp["onlyWithWebsite"] and not rec["website"]:
                 continue
             items.append(rec)
-        ctx.push_data(items)
-        summary = {"results": len(items), "withWebsite": sum(1 for i in items if i["website"]),
+        found = len(items)
+        items = items[:ctx.push_data(items)]                # with maxItems it may be fewer
+        summary = {"results": len(items), "leftOut": found - len(items), "withWebsite": sum(1 for i in items if i["website"]),
                    "withPhone": sum(1 for i in items if i["phone"]),
                    # phones are published by businesses, but a sole trader's number is
                    # personal data: masked unless redactPii is off (needs a legal basis)

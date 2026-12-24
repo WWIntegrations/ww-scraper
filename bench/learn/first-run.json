@@ -1,0 +1,166 @@
+{
+ "date": "2026-12-23",
+ "rows": {
+  "dev": {
+   "changes": {
+    "same": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "renamed_classes": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "extra_wrappers": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "reordered": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "no_jsonld": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "label_reworded": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    }
+   },
+   "total": {
+    "values": 2700,
+    "right": 2700,
+    "wrong": 0,
+    "missing": 0,
+    "rightlyEmpty": 0,
+    "wrongPer1000": 0.0,
+    "foundShare": 1.0
+   },
+   "msPerPage": 0.89
+  },
+  "heldOut": {
+   "changes": {
+    "redesign": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "redesign_no_jsonld": {
+     "values": 450,
+     "right": 350,
+     "wrong": 0,
+     "missing": 100,
+     "rightlyEmpty": 0
+    },
+    "stale_jsonld": {
+     "values": 450,
+     "right": 435,
+     "wrong": 0,
+     "missing": 15,
+     "rightlyEmpty": 0
+    },
+    "promo_same_class": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "related_first": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "ab_variant": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "other_number_format": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "missing_fields": {
+     "values": 450,
+     "right": 250,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 200
+    },
+    "decoy_label": {
+     "values": 450,
+     "right": 450,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "swapped_classes": {
+     "values": 450,
+     "right": 438,
+     "wrong": 0,
+     "missing": 12,
+     "rightlyEmpty": 0
+    },
+    "split_price": {
+     "values": 450,
+     "right": 432,
+     "wrong": 18,
+     "missing": 0,
+     "rightlyEmpty": 0
+    },
+    "renamed_and_no_jsonld": {
+     "values": 450,
+     "right": 436,
+     "wrong": 0,
+     "missing": 14,
+     "rightlyEmpty": 0
+    },
+    "wrong_page_type": {
+     "values": 450,
+     "right": 0,
+     "wrong": 0,
+     "missing": 0,
+     "rightlyEmpty": 450
+    }
+   },
+   "total": {
+    "values": 5850,
+    "right": 5041,
+    "wrong": 18,
+    "missing": 141,
+    "rightlyEmpty": 650,
+    "wrongPer1000": 3.08,
+    "foundShare": 0.9694
+   },
+   "msPerPage": 0.67
+  }
+ }
+}

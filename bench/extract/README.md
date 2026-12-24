@@ -28,9 +28,9 @@ and search engines:
 
 ## Result
 
-350 pages, 25 per encoding, seed 2026, run on 2026-12-12 with ww-scraper 1.1.0 (same result as 1.0.0). Raw counts: [`results.json`](results.json).
+350 pages, 25 per encoding, seed 2026, run on 2026-12-24 with ww-scraper 2.0.0 (same result as 1.0.0 and 1.1.0). Raw counts: [`results.json`](results.json).
 
-| Encoding | 0.9.0: fields right | 0.9.0: products found | now: fields right | now: pages fully right |
+| Encoding | 0.9.0: fields right | 0.9.0: products found | 2.0.0: fields right | 2.0.0: pages fully right |
 |---|---|---|---|---|
 | jsonld | 100% | 25/25 | 100% | 25/25 |
 | jsonld-graph | 60% | 25/25 | 100% | 25/25 |

@@ -1,0 +1,12 @@
+{
+  "startUrls": [
+    "http://127.0.0.1:55694/one"
+  ],
+  "maxBytesPerPage": 5000000,
+  "minIntervalSecs": 1.0,
+  "maxConcurrency": 1,
+  "render": false,
+  "acceptLanguage": "",
+  "waitForSelector": "",
+  "redactPii": true
+}

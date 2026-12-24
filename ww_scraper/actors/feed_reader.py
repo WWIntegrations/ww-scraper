@@ -1,106 +1,57 @@
 """feed-reader: find the RSS / Atom feeds a page advertises (<link rel="alternate">) or
-read feed URLs given directly, and output their entries. Uses the same linear tag scanner
-as the sitemap actor: no XML parser, DOCTYPE/ENTITY declarations refused."""
+read feed URLs given directly, and output their entries (see ww_scraper/flatxml.py for how
+they are read: no XML parser, DOCTYPE/ENTITY declarations refused)."""
 from __future__ import annotations
 
 from ..actor import MIN_INTERVAL, REDACT, START_URLS, Actor
-from ..extract import parse_html
-from .sitemap import SitemapError, _tokens, _unescape
+from ..address import absolute
+from ..crawler import decode_body
+from ..flatxml import LINKS, FlatXMLError, attribute, read_records
+from ..schema import STR, one_of, shape
 
 FEED_CONTENT_TYPES = ("application/rss+xml", "application/atom+xml", "application/xml", "text/xml",
                       "text/html", "application/xhtml+xml")
 MAX_FEED_BYTES = 10 * 1024 * 1024
-_ITEM_FIELDS = {"title": "title", "link": "link", "guid": "id", "id": "id", "pubdate": "published",
-                "published": "published", "updated": "updated", "description": "summary",
-                "summary": "summary", "date": "published"}
+# element of an entry -> field of an item; of several for one field, the first here wins
+_FIELDS = {"title": "title", "link": "link", "guid": "id", "id": "id", "pubdate": "published", "published": "published",
+           "dc:date": "published", "updated": "updated", "description": "summary", "summary": "summary",
+           "itunes:summary": "summary"}
 
 
 class FeedError(ValueError):
     pass
 
 
-def parse_feed(data: bytes):
+def _one_line(text: str, most: int) -> str:
+    return " ".join(text.split())[:most]
+
+
+def parse_feed(data: bytes, content_type: str = "", notes: list = None):
     """Return (kind, title, entries); kind is 'rss' or 'atom'. Each entry is a dict with
-    title, link, id, published, updated, summary (those that are present)."""
+    title, link, id, published, updated, summary (those that are present).
+    content_type: the header it came with, for the encoding. notes: a list that is told when the
+    feed breaks off."""
     if len(data) > MAX_FEED_BYTES:
         raise FeedError("feed exceeds 10 MB")
-    upper = data[:4096].upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in data.upper():
-        raise FeedError("DOCTYPE/ENTITY declarations are not allowed")
-    kind, feed_title, entries = None, "", []
-    entry, field, buf = None, None, []
-    depth_in_entry = 0
-    for typ, val in _tokens(data.decode("utf-8", "replace")):
-        if typ != "tag":
-            if field is not None:
-                buf.append(val if typ == "cdata" else _unescape(val))
-            continue
-        if not val or val[0] in "?!":
-            continue
-        closing = val.startswith("/")
-        body = val[1:] if closing else val
-        parts = body.split(None, 1)
-        if not parts:
-            continue
-        name = parts[0].rstrip("/").rsplit(":", 1)[-1].lower()
-        selfclose = body.endswith("/")
-        if kind is None:
-            if closing:
-                continue
-            if name in ("rss", "rdf"):
-                kind = "rss"
-            elif name == "feed":
-                kind = "atom"
-            else:
-                raise FeedError(f"not a feed (root element <{name}>)")
-            continue
-        item_tag = "item" if kind == "rss" else "entry"
-        if name == item_tag:
-            if closing:
-                if entry:
-                    entries.append(entry)
-                entry, field = None, None
-            elif not selfclose:
-                entry, field, buf, depth_in_entry = {}, None, [], 0
-            continue
-        if closing:
-            if field is not None and name == field[0]:
-                text = " ".join("".join(buf).split())
-                target = entry if entry is not None else None
-                if target is not None:
-                    target.setdefault(field[1], text[:2000])
-                elif field[1] == "title" and not feed_title:
-                    feed_title = text[:300]
-                field, buf = None, []
-            continue
-        if name == "link" and kind == "atom" and entry is not None:
-            attrs = parts[1] if len(parts) > 1 else ""
-            href = _attr(attrs, "href")
-            rel = _attr(attrs, "rel") or "alternate"
-            if href and rel == "alternate":
-                entry.setdefault("link", _unescape(href))
-            continue
-        if selfclose or field is not None:
-            continue
-        if name in _ITEM_FIELDS and (entry is not None or name == "title"):
-            field, buf = (name, _ITEM_FIELDS[name]), []
-    if kind is None:
-        raise FeedError("not a feed (no root element)")
-    return kind, feed_title, entries
-
-
-def _attr(attrs: str, key: str) -> str:
-    """Value of key="..." in a tag's attribute text (plain string search, no regex)."""
-    for quote in ('"', "'"):
-        marker = f"{key}={quote}"
-        i = attrs.find(marker)
-        while i > 0 and not attrs[i - 1].isspace():
-            i = attrs.find(marker, i + 1)
-        if i >= 0:
-            end = attrs.find(quote, i + len(marker))
-            if end > 0:
-                return attrs[i + len(marker):end]
-    return ""
+    try:
+        doc = read_records(decode_body(data, content_type), {"rss": "item", "rdf": "item", "feed": "entry"}, _FIELDS,
+                           inside=("channel",))
+    except FlatXMLError as e:
+        raise FeedError(str(e) if "DOCTYPE" in str(e) else f"not a feed ({e})") from None
+    if not doc.whole and notes is not None:
+        notes.append("it breaks off before its end")
+    entries = []
+    for item in doc.items:
+        entry = {}
+        for attrs in item.get(LINKS, ()):
+            if attribute(attrs, "rel") in ("", "alternate") and (href := attribute(attrs, "href").strip()):
+                entry.setdefault("link", href)
+        for name, key in _FIELDS.items():
+            if text := _one_line(item.get(name, ""), 2000):
+                entry.setdefault(key, text)
+        if entry:
+            entries.append(entry)
+    return "atom" if doc.root == "feed" else "rss", _one_line(doc.head.get("title", ""), 300), entries
 
 
 class FeedReader(Actor):
@@ -119,41 +70,70 @@ class FeedReader(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "feedUrl feedTitle feedType", feedUrl=STR, feedTitle=STR, feedType=one_of("rss", "atom"), title=STR, link=STR,
+        id=STR, published=STR, updated=STR, summary=STR)}
+
     def run(self, ctx):
         inp = ctx.input
         crawler = ctx.crawler()
-        feeds: list = []
-        summary = {"feeds": 0, "entries": 0, "invalid": 0}
 
-        def read(url, body):
-            try:
-                kind, title, entries = parse_feed(body)
-            except (FeedError, SitemapError) as e:
-                summary["invalid"] += 1
-                ctx.record_failure(url, f"feed: {e}")
-                return
-            summary["feeds"] += 1
-            for e in entries[: inp["maxEntriesPerFeed"]]:
-                summary["entries"] += 1
-                ctx.push_data(dict(e, feedUrl=url, feedTitle=title, feedType=kind))
+        def of(key) -> list:
+            """What was noted under this key, about every address so far."""
+            return [value for note in ctx.notes() for value in note.get(key, ())]
 
-        for start in inp["startUrls"]:
-            ctx.check_abort()
-            res = crawler.fetch(start, accept_types=FEED_CONTENT_TYPES, max_bytes=MAX_FEED_BYTES)
-            if not res.ok:
-                ctx.record_failure(start, res.error or f"HTTP {res.status}")
-                continue
-            if res.is_html:
-                for f in parse_html(res.text(), res.final_url or start).feeds:
-                    if f["url"] not in feeds:
-                        feeds.append(f["url"])
-            else:
-                read(res.final_url or start, res.body)
-        for url in feeds[: inp["maxFeeds"]]:
-            ctx.check_abort()
-            res = crawler.fetch(url, accept_types=FEED_CONTENT_TYPES, max_bytes=MAX_FEED_BYTES)
-            if not res.ok or res.is_html:
-                ctx.record_failure(url, res.error or f"HTTP {res.status} ({res.content_type})")
-                continue
-            read(res.final_url or url, res.body)
-        ctx.set_value("OUTPUT", summary)
+        def named() -> list:
+            return list(dict.fromkeys(of("feeds")))
+
+        try:
+            for start in ctx.pending(inp["startUrls"]):
+                res = crawler.fetch(start, accept_types=FEED_CONTENT_TYPES, max_bytes=MAX_FEED_BYTES)
+                if not res.ok:
+                    ctx.record_failure(start, res.failure)
+                elif res.is_html:
+                    feeds = [f["url"] for f in res.page().feeds]
+                    if not feeds:
+                        ctx.record_failure(start, "no feed: the page names none")
+                    ctx.note({"feeds": feeds})
+                else:
+                    self._read(ctx, start, res, of("read"))
+            for url in ctx.pending(named()[:inp["maxFeeds"]]):
+                read = of("read")
+                if url in read:
+                    continue
+                res = crawler.fetch(url, accept_types=FEED_CONTENT_TYPES, max_bytes=MAX_FEED_BYTES)
+                if not res.ok or res.is_html:
+                    ctx.record_failure(url, res.error or f"HTTP {res.status} ({res.content_type})")
+                else:
+                    self._read(ctx, url, res, read)
+        finally:
+            notes = ctx.notes()
+            out = {"feeds": sum("read" in note for note in notes), "entries": ctx.dataset.count(),
+                   "invalid": sum(note.get("invalid", False) for note in notes)}
+            left = {"feedsLeftOut": len(named()[inp["maxFeeds"]:]), "entriesLeftOut": sum(note.get("left", 0) for note in notes)}
+            ctx.set_value("OUTPUT", {**out, **{key: n for key, n in left.items() if n}})
+            cut = [f"{left[key]} {what}" for key, what in (("feedsLeftOut", "feed(s) by maxFeeds"),
+                                                          ("entriesLeftOut", "entries by maxEntriesPerFeed")) if left[key]]
+            if cut:
+                ctx.set_status_message("left out: " + ", ".join(cut))
+
+    @staticmethod
+    def _read(ctx, url, res, read) -> None:
+        final = res.final_url or url
+        if final in read:                           # given as an address and named by a page as well
+            return
+        notes: list = []
+        try:
+            kind, title, entries = parse_feed(res.body, res.headers.get("content-type", ""), notes)
+        except FeedError as e:
+            ctx.note({"invalid": True})
+            ctx.record_failure(final, f"feed: {e}")
+            return
+        if notes:
+            ctx.record_failure(final, "read in part: " + ", ".join(notes))
+        for e in entries:
+            if e.get("link"):
+                e["link"] = absolute(final, e["link"])
+        most = ctx.input["maxEntriesPerFeed"]
+        ctx.push_data([dict(e, feedUrl=final, feedTitle=title, feedType=kind) for e in entries[:most]])
+        ctx.note({"read": [url, final], "left": len(entries[most:])})

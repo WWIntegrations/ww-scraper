@@ -175,9 +175,9 @@ def test_schedule_prints_cron_and_plist():
     assert "<key>Weekday</key><integer>3</integer>" in flat
     assert "<string>/usr/bin/python3</string><string>-m</string><string>ww_scraper</string>" in flat
     assert "<string>{\"a\":\"&lt;&amp;&gt;\"}</string>" in flat
-    assert "<key>StartInterval</key><integer>900</integer>" in "".join(
-        launchd_plist("sitemap", "{}", "*/15 * * * *", "/srv/l").split())
-    out = render("sitemap", "{}", "0-5 * * * *", "/srv/l")
+    quarters = "".join(launchd_plist("sitemap", "{}", "*/15 * * * *", "/srv/l").split())
+    assert all(f"<dict><key>Minute</key><integer>{n}</integer></dict>" in quarters for n in (0, 15, 30, 45))
+    out = render("sitemap", "{}", "0-59 8-18 1-7 * 1", "/srv/l")
     assert "# launchd:" in out and "Nothing was installed" in out
     with pytest.raises(ValueError):
         cron_line("sitemap", "{}", "bad", "/srv/l")
@@ -203,5 +203,5 @@ def test_cli_run_actors_and_export(site, tmp_path, capsys):
     assert main(["run", "sitemap", "--input", "{}", "--storage", st, "--lang", "pl"]) == 2
     assert "startUrls: pole jest wymagane" in capsys.readouterr().err
     assert main(["run", "sitemap", "--input", "{oops", "--storage", st]) == 2
-    assert main(["schedule", "sitemap", "--cron", "0 6 * * *", "--input", "{}"]) == 0
+    assert main(["schedule", "sitemap", "--cron", "0 6 * * *", "--input", '{"startUrls": ["https://ex.com/"]}']) == 0
     assert "Nothing was installed" in capsys.readouterr().out

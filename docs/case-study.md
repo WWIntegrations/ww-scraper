@@ -1,10 +1,10 @@
 # Case study: building a scraper that stays inside what a site allows
 
-ww-scraper started as a small media collector and grew, in five releases, into a local
+ww-scraper started as a small media collector and grew into a local
 platform with the primitives of a hosted scraping service: datasets, key-value stores,
 request queues, actors, runs, an HTTP API and webhooks. This page records the decisions
-behind it and the defects found on the way, because those say more about the code than a
-feature list.
+behind its first releases, up to 0.4, and the defects found on the way, because those say more
+about the code than a feature list. Later ones are in the [changelog](../CHANGELOG.md).
 
 ## The constraint that shaped everything
 
@@ -64,12 +64,11 @@ characters, and a real HTTP date.
   wildcards, redirects into private addresses, redirect loops, 429 with `Retry-After`,
   flaky 500s, oversized bodies, gzip sitemaps, feeds, a page that needs JavaScript, and a
   page that answers 304.
-- Tests went from 122 at 0.3.0 to 140, and CI runs them on every push, including the
-  rendering tests against a real Chrome.
+- CI runs the tests on every push, including the rendering tests against a real Chrome.
 - Each defect above has a test that failed before its fix.
 
 ## What it does not try to be
 
-It runs on one machine and will not scale out to many. It has twenty-one built-in actors, not
+It runs on one machine and will not scale out to many. It has twenty-four built-in actors, not
 a marketplace of thousands. It will not collect from a site that forbids automated access.
 [`comparison.md`](comparison.md) sets this out next to what hosted platforms offer.

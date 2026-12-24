@@ -1,4 +1,6 @@
 """Export views (fields, omit, flatten, unwind, desc, clean) and the RSS format - offline."""
+import csv
+import io
 import json
 import xml.etree.ElementTree as ET
 
@@ -7,7 +9,7 @@ import requests
 
 from ww_scraper.__main__ import main
 from ww_scraper.api import ScraperAPI
-from ww_scraper.storage import StorageError, apply_view, flatten_item
+from ww_scraper.storage import MAX_COLUMNS, StorageError, _rss_date, apply_view, flatten_item
 
 ITEMS = [
     {"name": "Firm A", "address": {"city": "Gdańsk", "geo": {"lat": 54.3}}, "#debug": "x",
@@ -53,6 +55,17 @@ def test_fields_omit_flatten_clean_and_desc(ds):
     body, _ = ds.export("csv", unwind="emails", fields=["name", "address"])
     lines = body.decode().splitlines()
     assert lines[:3] == ["name,address", "Firm A,info@a.example", "Firm A,biuro@a.example"]
+
+
+@pytest.mark.parametrize("written, read", [
+    ("2026-11-10", "Tue, 10 Nov 2026 00:00:00 GMT"), ("2026-11-10T09:00Z", "Tue, 10 Nov 2026 09:00:00 GMT"),
+    ("2026-11-10T09:00:00.1234567Z", "Tue, 10 Nov 2026 09:00:00 GMT"), ("20261110T090000z", "Tue, 10 Nov 2026 09:00:00 GMT"),
+    ("2026-11-10 09:00:00 -0330", "Tue, 10 Nov 2026 12:30:00 GMT"), ("2026-11-10T09:00:00+01", "Tue, 10 Nov 2026 08:00:00 GMT"),
+    ("Tue, 10 Nov 2026 09:00:00 +0100", "Tue, 10 Nov 2026 08:00:00 GMT"), (1762765200000, "Mon, 10 Nov 2025 09:00:00 GMT"),
+    *((nothing, None) for nothing in ("", "yesterday", "2026-13-10", "0001-01-01T00:00:00+05:00", "2026-11-10T09:00+99:00",
+                                      float("inf"), 10 ** 30, -10 ** 30, True, ["2026-11-10"]))])
+def test_dates_in_a_feed_are_the_same_in_every_python(written, read):
+    assert _rss_date(written) == read
 
 
 def test_rss_feed(ds):
@@ -105,3 +118,57 @@ def test_api_export_options(ds, storage):
         assert r.headers["Content-Type"].startswith("application/rss+xml") and b"<rss" in r.content
     finally:
         api.shutdown()
+
+
+# --- spreadsheets ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("value, cell", [
+    ("=1+1", "'=1+1"), ("@SUM(A1)", "'@SUM(A1)"), ("+48 58 000 00 00", "'+48 58 000 00 00"), ("-1", "'-1"), ("\t=1", "'\t'=1"),
+    ("\r=1", "'\r'=1"), ("\uff1dSUM(A1)", "'\uff1dSUM(A1)"), ("A;=HYPERLINK(0)", "A;'=HYPERLINK(0)"), ("A;-1", "A;'-1"),
+    ("A\t@x", "A\t'@x"), ("A\n=1", "A\n'=1"), ("A\r\n=1", "A\r\n'=1"), ("A\n-cmd|' /C calc'!A0", "A\n'-cmd|' /C calc'!A0"),
+    ("A\n+SUM(1)", "A\n'+SUM(1)"), ("A\n-Sheet1!A1", "A\n'-Sheet1!A1"),
+    # what no spreadsheet takes for a formula stays as it is
+    ("A\n- oak\n- pine, 20-30 cm", "A\n- oak\n- pine, 20-30 cm"), ("a = b; c", "a = b; c"), ("me@a.test", "me@a.test"),
+    ("https://a.test/?a=1&b=-2", "https://a.test/?a=1&b=-2"), ("1-2", "1-2"), ("", ""),
+    (-0.1276, "-0.1276"), (-5, "-5"), (1e-07, "1e-07"), (True, "true"), (None, ""), (["=1", "a;=1"], '["=1", "a;\'=1"]')])
+def test_a_cell_of_a_csv_file_is_never_a_formula(storage, value, cell):
+    """Also in a spreadsheet whose list separator is ";": one that opens the file with a comma as text."""
+    storage.dataset("t").push([{"a": value, "b": 1}])
+    rows = list(csv.reader(io.StringIO(storage.dataset("t").export("csv")[0].decode(), newline="")))
+    assert rows == [["a", "b"], [cell, "1"]]
+    storage.dataset("h").push([{"=cmd|' /C calc'!A0": 1, "@x": 2, "ok": 3}])
+    assert storage.dataset("h").export("csv")[0].decode().splitlines()[0] == "'=cmd|' /C calc'!A0,'@x,ok"
+
+
+def test_a_page_that_names_its_own_fields_does_not_blow_up_a_table(storage):
+    """1,500 items with a field of their own each: a table of 1,500 x 1,500 cells, nearly all of them empty."""
+    ds = storage.dataset("wide")
+    ds.push([{"url": f"https://a.test/{i}", f"p{i}": i} for i in range(1500)])
+    rows = list(csv.reader(io.StringIO(ds.export("csv")[0].decode())))
+    assert len(rows) == 1501 and {len(r) for r in rows} == {MAX_COLUMNS + 1} and rows[0][-1] == "otherFields"
+    assert rows[1][:3] == ["https://a.test/0", "0", ""] and rows[1][-1] == "" and json.loads(rows[1500][-1]) == {"p1499": 1499}
+    assert len(ds.export("csv")[0]) < 2_000_000 and len(ds.export("html")[0]) < 20_000_000
+    asked = ["url", "p1499"]
+    assert ds.export("csv", fields=asked)[0].decode().splitlines()[1500] == "https://a.test/1499,1499"
+    every = ["url", *(f"p{i}" for i in range(1500))]                        # who names them gets them
+    assert len(ds.export("csv", fields=every)[0].splitlines()[0].split(b",")) == 1501
+    ds = storage.dataset("taken")
+    ds.push([{"otherFields": "mine", **{f"p{i}": i for i in range(1200)}}])
+    head, row = csv.reader(io.StringIO(ds.export("csv")[0].decode()))
+    assert row[0] == "mine" and head[-1] == "otherFields_" and json.loads(row[-1])["p1199"] == 1199
+    with pytest.raises(StorageError, match="too many columns for xlsx"):
+        ds.export("xlsx", fields=[f"p{i}" for i in range(16_385)])
+
+
+def test_deep_data_is_not_indented_to_a_thousand_times_its_size(storage):
+    deep = "end"
+    for _ in range(400):
+        deep = {"a": [deep]}
+    plain = {"url": "https://a.test/", "price": {"amount": 1}}
+    storage.dataset("t").push([plain, {"data": deep}, plain])
+    body = storage.dataset("t").export("json")[0].decode()
+    assert json.loads(body) == [plain, {"data": deep}, plain] and len(body) < 8000
+    assert body.startswith('[\n  {\n    "url": "https://a.test/",\n    "price": {\n      "amount": 1\n    }\n  },\n'
+                           '  {"data": {"a"')
+    storage.dataset("p").push([plain])
+    assert storage.dataset("p").export("json")[0].decode() == json.dumps([plain], indent=2)

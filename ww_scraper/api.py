@@ -42,26 +42,31 @@ above, which need the token as before. They are sent with a strict Content-Secur
 from __future__ import annotations
 
 import base64
+import functools
 import hmac
-import json
 import math
 import os
 import re
 import secrets
+import sys
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote
 
-from .actor import (TERMINAL, InputError, _now, discard_secrets, execute_run, loads_strict, prepare_run,
-                    request_abort)
+from . import jsontext
+from .actor import TERMINAL, InputError, loads_strict, prepare_run
 from .actors import ACTORS, get_actor
+from .address import split
 from .compliance import is_loopback_host
+from .launcher import Launcher
 from .storage import Storage, StorageError, valid_id, valid_key
 
 MAX_BODY = 1024 * 1024
 MAX_WAIT = 300
 MAX_LOG = 256 * 1024
+SILENT_SECS = 30            # a connection that says nothing for so long is closed: each one holds a thread and a file
 
 CONSOLE_DIR = Path(__file__).with_name("console")
 # exact names only: nothing under /console is resolved against the filesystem by the request
@@ -77,27 +82,26 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-class ScraperAPI:
+class ScraperAPI(Launcher):
     def __init__(self, storage: Storage = None, host: str = "127.0.0.1", port: int = 8765,
                  token: str = None, allow_loopback: bool = False, lang: str = None,
                  no_auth: bool = False, max_runs: int = 0):
         if not is_loopback_host(host):
             raise ValueError("the ww-scraper API binds to a loopback IP only (127.0.0.1 or ::1)")
-        self.storage = storage or Storage()
+        super().__init__(storage or Storage(), max_runs=max_runs, allow_loopback=allow_loopback)
         self.token_generated = False
         if no_auth:
             self.token = ""
         else:
-            self.token = token or os.environ.get("WW_SCRAPER_API_TOKEN", "")
+            # $(cat FILE) and an editor leave a line break behind it, and no header can carry one
+            self.token = (token or os.environ.get("WW_SCRAPER_API_TOKEN", "")).strip()
             if not self.token:
                 self.token = secrets.token_urlsafe(32)
                 self.token_generated = True
-        self.allow_loopback = allow_loopback
+            elif not re.fullmatch("[!-~]+", self.token):
+                raise ValueError("the API token has to be of letters, digits and signs of ASCII, without spaces: "
+                                 "no client could send another one")
         self.lang = lang
-        self.runs: dict = {}
-        # at most max_runs runs execute at once (0 = no cap); the others wait READY
-        self.max_runs = max(0, int(max_runs or 0))
-        self._slots = threading.Semaphore(self.max_runs) if self.max_runs else None
         api = self
 
         class Handler(_Handler):
@@ -127,36 +131,30 @@ class ScraperAPI:
                           options=options)
         return self.launch(rec, webhooks)
 
-    def launch(self, rec, webhooks=None):
-        abort = threading.Event()
-        t = threading.Thread(target=self._execute, args=(rec, abort, webhooks), daemon=True)
-        self.runs[rec["id"]] = (t, abort)
-        t.start()
-        return rec
 
-    def _execute(self, rec, abort, webhooks):
-        kwargs = {"allow_loopback": self.allow_loopback, "abort_event": abort, "webhooks": webhooks}
-        if self._slots is None:
-            return execute_run(rec, self.storage, **kwargs)
-        if not self._slots.acquire(blocking=False):
-            rec["statusMessage"] = f"waiting for a free run slot ({self.max_runs} running)"
-            self.storage.save_run(rec)
-            while not self._slots.acquire(timeout=0.2):
-                if abort.is_set():       # aborted while waiting: it never starts
-                    discard_secrets(rec["id"])
-                    rec.update(status="ABORTED", statusMessage="aborted before it started",
-                               finishedAt=_now())
-                    self.storage.save_run(rec)
-                    return rec
+def _answered(handle):
+    """A connection that closes without an answer looks like a server that is gone: every error gets one."""
+    @functools.wraps(handle)
+    def method(self):
+        self._begun = False
         try:
-            rec["statusMessage"] = ""
-            return execute_run(rec, self.storage, **kwargs)
-        finally:
-            self._slots.release()
+            handle(self)
+        except Exception as e:  # noqa: BLE001 - one broken request must not cost the others
+            if self._begun or isinstance(e, ConnectionError):
+                return                                      # the client has gone in the middle of it
+            self.__dict__.pop("_headers_buffer", None)      # of an answer that did not come to its body
+            refusal = str(e) if isinstance(e, StorageError) else self.ctx.storage.refusal(e)
+            if not refusal:
+                traceback.print_exc(file=sys.stderr)
+            self._error(500, "storage-refused" if refusal else "internal-error",
+                        refusal or "an error nobody expected; the log of the server (stderr) says more")
+    return method
 
 
 class _Handler(BaseHTTPRequestHandler):
     ctx: ScraperAPI = None
+    _begun = False
+    timeout = SILENT_SECS
     server_version = "ww-scraper"
     sys_version = ""
 
@@ -172,11 +170,12 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
+        self._begun = True
         self.end_headers()
         self.wfile.write(body)
 
     def _json(self, code, obj):
-        self._send(code, json.dumps(obj, ensure_ascii=False, indent=2).encode("utf-8"))
+        self._send(code, jsontext.encode(obj, indent=2))
 
     def _error(self, code, etype, msg):
         self._json(code, {"error": {"type": etype, "message": msg}})
@@ -190,11 +189,7 @@ class _Handler(BaseHTTPRequestHandler):
             return True
         origin = self.headers.get("Origin")
         if origin is not None:
-            try:
-                ohost = urlparse(origin).hostname or ""
-            except ValueError:
-                ohost = ""
-            if not is_loopback_host(ohost):
+            if not is_loopback_host(split(origin).hostname):
                 self._error(403, "forbidden-origin", "cross-origin browser requests are refused")
                 return False
         token = self.ctx.token
@@ -207,7 +202,7 @@ class _Handler(BaseHTTPRequestHandler):
         return True
 
     def _route(self):
-        u = urlparse(self.path)
+        u = split(self.path)
         return u.path.rstrip("/") or "/", {k: v[-1] for k, v in parse_qs(u.query).items()}
 
     # -- GET --------------------------------------------------------------------------
@@ -217,6 +212,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, body, ctype, {"Content-Security-Policy": CONSOLE_CSP,
                                       "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"})
 
+    @_answered
     def do_GET(self):
         path, q = self._route()
         if path in CONSOLE_FILES or path == "/":
@@ -267,21 +263,21 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(200, data, "text/plain; charset=utf-8", {"Content-Security-Policy": "sandbox"})
         m = re.fullmatch(r"/v2/datasets/([^/]+)/items", path)
         if m:
-            did = m.group(1)
-            if not valid_id(did) or not (st.root / "datasets" / did).is_dir():
+            found = st.find_dataset(m.group(1))
+            if found is None:
                 return self._error(404, "not-found", "dataset not found")
             try:
                 offset = int(q.get("offset", 0))
                 limit = int(q["limit"]) if "limit" in q else None
                 fmt = q.get("format", "json")
-                body, ctype = st.dataset(did).export(fmt, offset, limit, **self._view_args(q))
+                body, ctype = found.export(fmt, offset, limit, **self._view_args(q))
             except (ValueError, StorageError) as e:
                 return self._error(400, "invalid-request", str(e))
             extra = {}
             if fmt == "html":
                 extra["Content-Security-Policy"] = "sandbox"  # scraped values, shown never run
             if fmt == "xlsx":
-                extra["Content-Disposition"] = f'attachment; filename="{did}.xlsx"'
+                extra["Content-Disposition"] = f'attachment; filename="{m.group(1)}.xlsx"'
             return self._send(200, body, ctype, extra)
         m = re.fullmatch(r"/v2/key-value-stores/([^/]+)/records/([^/]+)", path)
         if m:
@@ -389,8 +385,13 @@ class _Handler(BaseHTTPRequestHandler):
         length, failed = self._content_length()
         if failed:
             return None, True
-        return (self.rfile.read(length) if length else b""), False
+        try:
+            return (self.rfile.read(length) if length else b""), False
+        except TimeoutError:
+            self._error(408, "request-timeout", f"nothing of the body came for {SILENT_SECS} seconds")
+            return None, True
 
+    @_answered
     def do_PUT(self):
         if not self._guard():
             return
@@ -415,6 +416,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.ctx.storage.kv(sid).set(key, body, ctype)
         return self._json(201, {"data": {"key": key, "size": len(body), "contentType": ctype}})
 
+    @_answered
     def do_DELETE(self):
         if not self._guard():
             return
@@ -455,6 +457,7 @@ class _Handler(BaseHTTPRequestHandler):
         return self._error(404, "not-found", "unknown route")
 
     # -- POST -------------------------------------------------------------------------
+    @_answered
     def do_POST(self):
         if not self._guard():
             return
@@ -464,12 +467,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._error(415, "unsupported-media-type", "POST body must be application/json")
         m = re.fullmatch(r"/v2/actor-runs/([^/]+)/abort", path)
         if m:
-            entry = self.ctx.runs.get(m.group(1))
-            if not entry:
+            if not self.ctx.abort(m.group(1)):
                 return self._error(404, "not-found", "no active run with this id")
-            if not request_abort(m.group(1)):    # not started yet: the event stops it at once
-                entry[1].set()
-            entry[0].join(10)
             return self._json(200, {"data": self.ctx.storage.load_run(m.group(1))})
         m = re.fullmatch(r"/v2/actor-runs/([^/]+)/resurrect", path)
         if m:
@@ -530,12 +529,19 @@ class _Handler(BaseHTTPRequestHandler):
                 raise ValueError("timeout must be a number of seconds")
         if q.get("dataset"):
             options["datasetName"] = q["dataset"]
-        for key in ("maxItems", "maxRequests", "maxBytes"):
+        for key in ("maxItems", "maxRequests", "maxBytes", "archiveMaxMb"):
             if q.get(key):
                 try:
                     options[key] = int(q[key])
                 except ValueError:
                     raise ValueError(f"{key} must be a whole number") from None
+        if q.get("purpose"):
+            options["purpose"] = q["purpose"]
+        for key in ("requireSignal", "archive"):
+            if q.get(key):
+                if q[key] not in ("true", "false", "1", "0"):
+                    raise ValueError(f"{key} must be true or false")
+                options[key] = q[key] in ("true", "1")
         if q.get("checks"):
             try:
                 options["checks"] = loads_strict(q["checks"])
@@ -586,7 +592,7 @@ class _Handler(BaseHTTPRequestHandler):
             rec = self.ctx.start_run(actor.name, data, options=options)
         except InputError as e:
             return self._json(400, {"error": {"type": "invalid-input", "message": str(e), "errors": e.errors}})
-        self.ctx.runs[rec["id"]][0].join(MAX_WAIT + 15)
+        self.ctx.wait(rec["id"], MAX_WAIT + 15)
         rec = self.ctx.storage.load_run(rec["id"])
         extra = {"X-WW-Scraper-Run-Id": rec["id"], "X-WW-Scraper-Run-Status": rec["status"]}
         if rec["status"] not in TERMINAL:
@@ -631,7 +637,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not math.isfinite(wait):          # min(nan, MAX_WAIT) is nan
             wait = 0
         if wait > 0:
-            self.ctx.runs[rec["id"]][0].join(wait)
+            self.ctx.wait(rec["id"], wait)
         return self._json(201, {"data": self.ctx.storage.load_run(rec["id"])})
 
     @staticmethod

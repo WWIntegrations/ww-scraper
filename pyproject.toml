@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ww-scraper"
-version = "1.1.0"
-description = "Compliant, open-source local scraping platform primitives (datasets, key-value stores, request queues, actors) plus a licensed media collector. robots.txt always, no evasion."
+version = "2.0.0"
+description = "Open-source web scraper and crawler for your own computer and for AI agents: ready actors, Markdown for RAG, fields by example, datasets, an MCP server. robots.txt always, no evasion."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Wiktor Wojtarowicz" }]
-keywords = ["scraping", "crawler", "robots-txt", "seo", "llms-txt", "collector", "openverse", "compliant"]
+keywords = ["web-scraper", "web-scraping", "crawler", "robots-txt", "mcp-server", "ai-agents", "rag", "markdown", "seo", "llms-txt", "openverse"]
 dependencies = ["requests>=2.31", "Pillow>=10.0"]
 
 [project.optional-dependencies]

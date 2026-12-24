@@ -45,6 +45,22 @@ def test_redact_pii():
                    "list": ["[email]"]}
 
 
+def test_addresses_are_found_as_the_pattern_finds_them_in_linear_time():
+    import random
+    from ww_scraper.pii import _EMAIL_RE, find_addresses
+    for text in ("a@x.com%2Cb@y.com", "a@x.com-b@y.com", "a@x.com.b@y.com_c@z.org", "a@b@c.pl", "@x.pl", "a@x",
+                 "x a.b+c@d-e.f.co.uk."):
+        assert [text[a:b] for a, b in find_addresses(text)] == _EMAIL_RE.findall(text)
+        assert not _EMAIL_RE.search(redact_pii(text))
+    rnd = random.Random(3)
+    for _ in range(20_000):
+        text = "".join(rnd.choice("ab1@@..-_%+ ,C") for _ in range(rnd.randint(0, 24)))
+        assert [m.span() for m in _EMAIL_RE.finditer(text)] == list(find_addresses(text)), text
+    t0 = time.monotonic()
+    assert redact_pii("a" * 1_000_000 + "@b.co") == "[email]"
+    assert time.monotonic() - t0 < 2
+
+
 def test_rate_limiter_per_host_interval():
     rl = RateLimiter(0.0)
     rl.set_interval("slow", 0.1)
@@ -59,7 +75,7 @@ def test_rate_limiter_per_host_interval():
 
 
 def test_robots_cache_against_site(site):
-    rc = RobotsCache(make_session(0), allow_loopback=True)
+    rc = RobotsCache(make_session(0, allow_loopback=True), allow_loopback=True)
     assert rc.allowed(site.base + "/about") == (True, "")
     assert rc.allowed(site.base + "/private/secret") == (False, "disallowed by robots.txt")
     assert rc.get(site.base + "/").sitemaps == [site.base + "/sitemap_index.xml"]
@@ -135,7 +151,7 @@ from ww_scraper.compliance import ip_blocked  # noqa: E402
     "100.64.0.1", "192.0.0.1", "198.18.0.1", "240.0.0.1", "::ffff:127.0.0.1",
     "2002:7f00:0001::", "64:ff9b::7f00:1", "64:ff9b:1:7f00:0:100::", "169.254.169.254",
     "fd00::1", "2001:0:4136:e378:8000:63bf:80ff:fffe", "224.0.0.1", "ff02::1", "0.0.0.0",
-    "10.0.0.1", "::1", "127.0.0.1",
+    "10.0.0.1", "::1", "127.0.0.1", "fec0::1", "::ffff:10.0.0.1",
     "::7f00:1", "::a00:1", "::ffff:0:7f00:1", "::ffff:0:a9fe:a9fe", "::",
 ])
 def test_non_global_addresses_blocked(addr):
@@ -162,7 +178,7 @@ class _FlakySession:
 
     def __init__(self, fail):
         import requests
-        self.real, self.fail, self.calls, self.exc = make_session(0), fail, 0, requests.ConnectTimeout
+        self.real, self.fail, self.calls, self.exc = make_session(0, True), fail, 0, requests.ConnectTimeout
 
     def get(self, *a, **kw):
         self.calls += 1

@@ -5,11 +5,17 @@ It runs the two actors through ctx.call_actor(), so every rule of both applies u
 Overpass instances that allow API use, robots.txt and rate limits on every website, and
 the field-aware GDPR policy of contact-details (role addresses kept, personal addresses
 and phones from running text masked unless redactPii is off).
+
+Leads are stored in the order of the places, as soon as the websites of the next ones are read; a run that
+is stopped keeps those.
 """
 from __future__ import annotations
 
+import collections
+
 from ..actor import MIN_INTERVAL, REDACT, Actor
-from ..schema import STR_OR_NULL
+from ..address import no_start
+from ..schema import INT, NUM_OR_NULL, OBJ, STR, STR_OR_NULL, STRS, shape
 from .places import ATTRIBUTION, CATEGORIES
 
 CHUNK = 100                      # contact-details takes up to 100 start URLs per run
@@ -21,22 +27,48 @@ def _address(p: dict):
     return ", ".join(x for x in (street, town) if x) or None
 
 
-def _site_key(url: str) -> str:
-    return url.strip().rstrip("/").lower()
+def _site_key(url) -> str:
+    return (url or "").strip().rstrip("/").lower()
+
+
+def _site(p: dict) -> str:
+    """The website of a place; many are written without https://."""
+    site = (p.get("website") or "").strip()
+    return "https://" + site if site and "://" not in site else site
+
+
+def _lead(p: dict, c: dict, places_run_id: str) -> dict:
+    """A place and what contact-details found on its website."""
+    phones = [x["number"] for x in c.get("phones", []) if x.get("number")]
+    if p.get("phone") and p["phone"] != "[phone]" and p["phone"] not in phones:
+        phones.insert(0, p["phone"])
+    emails = [x["address"] for x in c.get("emails", []) if x.get("address")]
+    if p.get("email") and "[email]" not in p["email"] and p["email"] not in emails:
+        emails.insert(0, p["email"])
+    lead = {
+        "name": p.get("name") or c.get("organization"), "category": p.get("category"),
+        "address": _address(p) or c.get("address"), "website": p.get("website"),
+        "emails": emails, "phones": phones, "socialProfiles": c.get("socialProfiles") or {},
+        "vatId": c.get("vatId"), "openingHours": p.get("openingHours"),
+        "lat": p.get("lat"), "lon": p.get("lon"),
+        "source": {"osmUrl": p.get("osmUrl"), "license": p.get("license") or ATTRIBUTION,
+                   "pagesRead": c.get("pagesRead") or [], "placesRunId": places_run_id},
+    }
+    if "maskedPersonalEmails" in c:
+        lead["maskedPersonalEmails"] = c["maskedPersonalEmails"]
+        lead["maskedTextPhones"] = c.get("maskedTextPhones", 0)
+    return lead
 
 
 class LeadList(Actor):
     name = "lead-list"
-    version = "1.1.0"
     dataset_schema = {
-        "fields": {"type": "object", "required": ["name", "category", "address", "website", "emails", "phones",
-                                                  "socialProfiles", "source"],
-                   "properties": {
-                       "name": STR_OR_NULL, "category": STR_OR_NULL, "address": STR_OR_NULL, "website": STR_OR_NULL,
-                       "emails": {"type": "array", "items": {"type": "string"}},
-                       "phones": {"type": "array", "items": {"type": "string"}},
-                       "socialProfiles": {"type": "object"},
-                       "source": {"type": "object", "required": ["osmUrl", "license"]}}},
+        "fields": shape("name category address website emails phones socialProfiles source",
+                        name=STR_OR_NULL, category=STR_OR_NULL, address=STR_OR_NULL, website=STR_OR_NULL, emails=STRS,
+                        phones=STRS, socialProfiles=OBJ, vatId=STR_OR_NULL, openingHours=STR_OR_NULL,
+                        lat=NUM_OR_NULL, lon=NUM_OR_NULL, maskedPersonalEmails=INT, maskedTextPhones=INT,
+                        source=shape("osmUrl license pagesRead placesRunId", osmUrl=STR, license=STR, pagesRead=STRS,
+                                     placesRunId=STR)),
         "views": {"spreadsheet": {"title": "Spreadsheet", "flatten": True,
                                   "fields": ["name", "category", "address", "website", "emails", "phones",
                                              "socialProfiles.linkedin", "socialProfiles.facebook",
@@ -85,60 +117,58 @@ class LeadList(Actor):
         area.update({k: inp[k] for k in ("lat", "lon", "bbox") if inp.get(k) is not None})
         common = {"minIntervalSecs": inp["minIntervalSecs"], "redactPii": inp["redactPii"]}
         ctx.set_status_message("reading places from OpenStreetMap")
+        most = {"maxItems": ctx.budgets["maxItems"]} if "maxItems" in ctx.budgets else None     # a place is a lead
         places_run = ctx.call_actor("places", dict(area, **common, maxResults=inp["maxResults"],
-                                                   onlyWithWebsite=inp["onlyWithWebsite"]))
+                                                   onlyWithWebsite=inp["onlyWithWebsite"]), options=most)
         if places_run["status"] != "SUCCEEDED":
             raise RuntimeError(f"places run {places_run['id']} {places_run['status']}: "
                                f"{places_run.get('statusMessage')}")
         places = ctx.storage.dataset(places_run["defaultDatasetId"]).items()
-        sites = []
-        for p in places:
-            w = p.get("website") or ""
-            if w.lower().startswith(("http://", "https://")) and _site_key(w) not in {_site_key(s) for s in sites}:
-                sites.append(w.strip())
-        contacts, contact_runs = {}, []
-        for i in range(0, len(sites), CHUNK):
-            batch = sites[i:i + CHUNK]
-            ctx.set_status_message(f"{len(places)} places, reading contacts of sites "
-                                   f"{i + 1}-{i + len(batch)} of {len(sites)}")
-            run = ctx.call_actor("contact-details", dict(common, startUrls=batch,
-                                                         maxPagesPerSite=inp["maxPagesPerSite"]))
-            contact_runs.append(run["id"])
-            if run["status"] not in ("SUCCEEDED",):
-                ctx.log.warning(f"contact-details run {run['id']} {run['status']}: {run.get('statusMessage')}")
-            for c in ctx.storage.dataset(run["defaultDatasetId"]).iter_items():
-                contacts[_site_key(c.get("startUrl") or "")] = c
-        leads = []
-        for p in places:
-            c = contacts.get(_site_key(p.get("website") or ""), {})
-            phones = [x["number"] for x in c.get("phones", []) if x.get("number")]
-            if p.get("phone") and p["phone"] != "[phone]" and p["phone"] not in phones:
-                phones.insert(0, p["phone"])
-            emails = [x["address"] for x in c.get("emails", []) if x.get("address")]
-            if p.get("email") and "[email]" not in p["email"] and p["email"] not in emails:
-                emails.insert(0, p["email"])
-            lead = {
-                "name": p.get("name") or c.get("organization"), "category": p.get("category"),
-                "address": _address(p) or c.get("address"), "website": p.get("website"),
-                "emails": emails, "phones": phones, "socialProfiles": c.get("socialProfiles") or {},
-                "vatId": c.get("vatId"), "openingHours": p.get("openingHours"),
-                "lat": p.get("lat"), "lon": p.get("lon"),
-                "source": {"osmUrl": p.get("osmUrl"), "license": p.get("license") or ATTRIBUTION,
-                           "pagesRead": c.get("pagesRead") or [], "placesRunId": places_run["id"]},
-            }
-            if "maskedPersonalEmails" in c:
-                lead["maskedPersonalEmails"] = c["maskedPersonalEmails"]
-                lead["maskedTextPhones"] = c.get("maskedTextPhones", 0)
-            leads.append(lead)
-        strict = ctx.redact
-        ctx.redact = False                 # both actors already applied their own policies
-        try:
+        sites: dict = {}                    # as _site_key() has it -> the address to read
+        for site in filter(None, map(_site, places)):
+            if no_start(site):
+                ctx.record_failure(site, no_start(site))            # the place is a lead without contacts
+            else:
+                sites.setdefault(_site_key(site), site)
+        batches = [list(sites.values())[i:i + CHUNK] for i in range(0, len(sites), CHUNK)]
+        contacts: dict = {}
+        waiting = collections.deque(places)
+
+        def store(everything: bool) -> None:
+            """The next places, as far as their websites are read; everything: also those that no run has read."""
+            leads = []
+            while waiting:
+                key = _site_key(_site(waiting[0]))
+                if key in sites and key not in contacts and not everything:
+                    break
+                leads.append(_lead(waiting.popleft(), contacts.get(key, {}), places_run["id"]))
             ctx.push_data(leads)
+
+        strict = ctx.redact
+        ctx.redact = False                  # both actors already applied their own policies
+        try:
+            store(False)
+            for i, batch in enumerate(batches):
+                ctx.set_status_message(f"{len(places)} places, reading contacts of sites "
+                                       f"{i * CHUNK + 1}-{i * CHUNK + len(batch)} of {len(sites)}")
+                before = len(ctx.called)
+                try:
+                    ctx.call_actor("contact-details", dict(common, startUrls=batch, maxPagesPerSite=inp["maxPagesPerSite"]))
+                finally:                    # what it has read before this run was to stop counts as well
+                    for run in ctx.called[before:]:
+                        if run["status"] != "SUCCEEDED":
+                            ctx.log.warning(f"contact-details run {run['id']} {run['status']}: {run.get('statusMessage')}")
+                        contacts.update((_site_key(c.get("startUrl")), c)
+                                        for c in ctx.storage.dataset(run["defaultDatasetId"]).iter_items())
+                    store(False)
+            store(True)
         finally:
             ctx.redact = strict
-        ctx.set_status_message(f"{len(leads)} leads, {sum(1 for x in leads if x['emails'])} with an e-mail")
-        ctx.set_value("OUTPUT", {
-            "leads": len(leads), "withWebsite": sum(1 for x in leads if x["website"]),
-            "withEmail": sum(1 for x in leads if x["emails"]), "withPhone": sum(1 for x in leads if x["phones"]),
-            "withSocial": sum(1 for x in leads if x["socialProfiles"]), "placesRunId": places_run["id"],
-            "contactRunIds": contact_runs, "attribution": ATTRIBUTION})
+            leads = ctx.dataset.items()
+            with_email = sum(bool(x["emails"]) for x in leads)
+            ctx.set_status_message(f"{len(leads)} leads, {with_email} with an e-mail")
+            ctx.set_value("OUTPUT", {
+                "leads": len(leads), "withWebsite": sum(bool(x["website"]) for x in leads), "withEmail": with_email,
+                "withPhone": sum(bool(x["phones"]) for x in leads), "withSocial": sum(bool(x["socialProfiles"]) for x in leads),
+                "placesRunId": places_run["id"], "contactRunIds": [run["id"] for run in ctx.called[1:]],
+                "attribution": ATTRIBUTION})

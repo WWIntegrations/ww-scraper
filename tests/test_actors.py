@@ -3,6 +3,7 @@ import gzip
 
 import pytest
 
+from raw_site import RawSite, answer
 from ww_scraper.actor import run_actor
 from ww_scraper.actors.llms_txt import build_llms_txt, validate_llms_txt
 from ww_scraper.actors.security_headers import grade_headers
@@ -144,6 +145,47 @@ def test_grade_headers_strong_and_weak():
         assert frag.lower() in joined.lower()
 
 
+@pytest.mark.parametrize("headers, reasons", [
+    ({"x-content-type-options": "nosniff, nosniff"}, []),
+    ({"x-content-type-options": "none, nosniff"}, ["nosniff missing"]),
+    ({"x-frame-options": "SAMEORIGIN, SAMEORIGIN"}, []), ({"x-frame-options": "sameorigin, DENY"}, []),
+    ({"x-frame-options": "ALLOW-FROM https://a.test"}, ["X-Frame-Options has invalid value"]),
+    # every policy holds, and frame-ancestors may stand in the second one
+    ({"x-frame-options": "", "content-security-policy": "default-src 'self', frame-ancestors 'none'"}, []),
+    ({"x-frame-options": "", "content-security-policy": "default-src 'self'; frame-ancestors *"}, ["lets every site in"]),
+    ({"x-frame-options": "", "content-security-policy": "default-src 'self'; frame-ancestors *, frame-ancestors 'self'"}, []),
+    ({"content-security-policy": "script-src 'unsafe-inline' 'unsafe-eval'"}, ["'unsafe-inline'", "'unsafe-eval'"]),
+    ({"content-security-policy": "script-src 'unsafe-inline' 'unsafe-eval', default-src 'self'"}, []),
+    ({"content-security-policy": "script-src 'unsafe-inline' 'strict-dynamic' 'nonce-abc'"}, []),
+    ({"content-security-policy": "img-src *, upgrade-insecure-requests"}, ["no script-src/default-src"]),
+    ({"content-security-policy": " , "}, ["Content-Security-Policy missing"]),
+    ({"referrer-policy": "no-referrer, unsafe-url"}, ["'unsafe-url' leaks full URLs"]),
+    ({"referrer-policy": "unsafe-url, strict-origin, new-word"}, []), ({"referrer-policy": "new-word"}, ["invalid value"]),
+    ({"strict-transport-security": "max-age=63072000, max-age=0"}, []),
+    ({"strict-transport-security": "max-age=0, max-age=63072000"}, ["HSTS max-age 0"]),
+])
+def test_headers_count_as_browsers_read_them(headers, reasons):
+    """A header sent twice, by the server and by the program behind it, cost points or hid a protection."""
+    good = {
+        "strict-transport-security": "max-age=63072000", "content-security-policy": "default-src 'self'", "x-frame-options": "DENY",
+        "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "permissions-policy": "camera=()",
+        "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin"}
+    out = grade_headers({**good, **headers}, "https://ex.com/")["reasons"]
+    assert len(out) == len(reasons) and all(part in said for part, said in zip(reasons, out)), out
+
+
+def test_seo_audit_of_files_and_of_a_site_that_answers_everything(storage):
+    """A PDF was a page with 0 points, and a start page served at every address was a sitemap."""
+    page = answer(body=b"<title>A site with a page</title><main><h1>A</h1><p>Text.</p><a href='/price-list'>PDF</a></main>")
+    with RawSite({None: page, "/price-list": answer(body=b"%PDF-1.4 x", ctype="application/pdf")}) as site:
+        rec, items, kv = _run(storage, "seo-audit", {"startUrls": [site.base + "/"]})
+        assert [i["url"] for i in items] == [site.base + "/"] and kv.get("OUTPUT")["pages"] == 1
+        assert kv.get("FAILED_REQUESTS") == [{"url": site.base + "/price-list", "reason": "content-type: application/pdf"}]
+        assert not kv.get("OUTPUT")["sites"][site.base]["sitemapXml"] and not kv.get("OUTPUT")["sites"][site.base]["llmsTxt"]
+        _, [item], _ = _run(storage, "seo-audit", {"startUrls": [site.base + "/price-list"]})
+        assert item["score"] is None and item["measured"] is False and item["reason"] == "content-type: application/pdf"
+
+
 def test_llms_txt_check(site, storage):
     _, items, _ = _run(storage, "llms-txt", {"startUrls": [site.base]})
     it = items[0]
@@ -161,6 +203,24 @@ def test_llms_txt_generate(site, storage):
     assert text.startswith("# ww-scraper Test Site\n\n> A tiny local website")
     assert f"[About]({site.base}/about)" in text
     assert items[0]["check"]["valid"]
+
+
+def test_llms_txt_of_several_sites_and_of_a_site_without_pages(storage):
+    """Two sites on one host wrote over each other, and a site that answered 404 got a draft with nothing in it."""
+    page = answer(body=b"<title>A page</title><main><p>Text.</p></main>")
+    with RawSite({"/": page}) as one, RawSite({"/": page}) as two, RawSite({None: answer(404, b"none")}) as none:
+        rec, items, kv = _run(storage, "llms-txt", {"startUrls": [s.base + "/" for s in (one, two, none)], "mode": "generate"})
+        assert [i["origin"] for i in items] == [one.base, two.base] and len({i["key"] for i in items}) == 2
+        assert all(kv.get(i["key"]) == i["llmsTxt"] and i["origin"] in i["llmsTxt"] for i in items)
+        assert kv.get("FAILED_REQUESTS") == [{"url": none.base + "/", "reason": "HTTP 404"}]
+
+
+def test_addresses_with_brackets_in_an_llms_txt():
+    pages = [{"url": f"https://a.com/wiki/{name}", "title": name} for name in ("Mercury_(planet)", "Odd)", "Odd(", "A_(b_(c))")]
+    out = validate_llms_txt(build_llms_txt("T", "s", pages))
+    assert out["linkCount"] == 4 and not out["issues"]
+    assert [link["url"].rpartition("/")[2] for link in out["sections"][0]["links"]] == [
+        "Mercury_(planet)", "Odd%29", "Odd%28", "A_%28b_%28c%29%29"]
 
 
 def test_validate_llms_txt_rules():
@@ -199,10 +259,11 @@ def test_media_collector_wraps_search(storage, monkeypatch):
     import ww_scraper
     from ww_scraper.models import Resource
 
-    def fake_search(query, sources=None, limit=12, verify=True, session=None, report=None):
+    def fake_search(query, sources=None, limit=12, verify=True, session=None, report=None, on_item=None):
         assert query == "koty" and sources == ["openverse"] and limit == 2
-        return [Resource(source="openverse", title="Kot", url="https://api.openverse.org/x.jpg",
-                         license="CC BY 4.0")]
+        item = Resource(source="openverse", title="Kot", url="https://api.openverse.org/x.jpg", license="CC BY 4.0")
+        on_item(item)
+        return [item]
 
     monkeypatch.setattr(ww_scraper, "search", fake_search)
     rec = run_actor("media-collector", {"query": "koty", "sources": ["openverse"], "limit": 2},
@@ -240,17 +301,14 @@ def test_job_postings_records_a_missing_careers_page(site, storage):
 
 def test_unread_robots_txt_is_a_failure_not_a_robots_block(site, storage, monkeypatch):
     import requests
-    from ww_scraper.compliance import RobotsCache
+    from ww_scraper.compliance import PoliteSession, RobotsCache
     monkeypatch.setattr(RobotsCache, "network_backoff", 0)
-    real = RobotsCache._fetch_once
 
-    def no_network(self, origin):
-        from ww_scraper.compliance import RobotsEntry
-        return RobotsEntry("network-error", reason=requests.ConnectTimeout.__name__)
-    monkeypatch.setattr(RobotsCache, "_fetch_once", no_network)
+    def no_network(self, request, **kw):
+        raise requests.ConnectTimeout("no answer")
+    monkeypatch.setattr(PoliteSession, "send", no_network)
     rec = run_actor("website-content-crawler", {"startUrls": [site.base + "/about"],
                     "minIntervalSecs": 0}, storage, allow_loopback=True)
-    monkeypatch.setattr(RobotsCache, "_fetch_once", real)
     assert rec["stats"]["robotsBlocked"] == 0 and rec["stats"]["robotsUnread"] == 1
     fail = storage.kv(rec["id"]).get("FAILED_REQUESTS")[0]["reason"]
     assert fail.startswith("network: robots.txt not read: ConnectTimeout")
@@ -303,7 +361,7 @@ def test_sitemap_not_truncated_when_everything_fits(site, storage):
 def test_media_collector_warns_per_source_and_fails_when_every_source_failed(storage, monkeypatch):
     import ww_scraper
 
-    def all_broken(query, sources=None, limit=12, verify=True, session=None, report=None):
+    def all_broken(query, sources=None, limit=12, verify=True, session=None, report=None, on_item=None):
         report.update({"openverse": {"found": 0, "verified": 0, "error": "HTTPError: 504"},
                        "met": {"found": 0, "verified": 0, "error": "HTTPError: 410"}})
         return []
@@ -313,7 +371,7 @@ def test_media_collector_warns_per_source_and_fails_when_every_source_failed(sto
     assert rec["status"] == "FAILED"
     assert "openverse" in rec["statusMessage"] and "410" in rec["statusMessage"]
 
-    def one_broken(query, sources=None, limit=12, verify=True, session=None, report=None):
+    def one_broken(query, sources=None, limit=12, verify=True, session=None, report=None, on_item=None):
         report.update({"openverse": {"found": 0, "verified": 0, "error": "HTTPError: 504"},
                        "wikimedia": {"found": 3, "verified": 0}})
         return []
@@ -321,6 +379,7 @@ def test_media_collector_warns_per_source_and_fails_when_every_source_failed(sto
     monkeypatch.setattr(ww_scraper, "search", one_broken)
     rec = run_actor("media-collector", {"query": "koty"}, storage)
     assert rec["status"] == "SUCCEEDED"          # a source answered; nothing passed the check
+    assert rec["statusMessage"] == "1 of 2 sources failed: openverse"
     out = storage.kv(rec["id"]).get("OUTPUT")
     assert out["sources"]["wikimedia"] == {"found": 3, "verified": 0}
     assert out["sources"]["openverse"]["error"] == "HTTPError: 504"

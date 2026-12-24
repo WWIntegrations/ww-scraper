@@ -63,7 +63,7 @@ NPM = {"name": "left-pad", "version": "1.3.0", "description": "String left pad",
        "repository": {"type": "git", "url": "git+https://github.com/left-pad/left-pad.git"},
        "dependencies": {"b": "^2.0.0", "a": "~1.0.0"}, "deprecated": "use String.prototype.padStart()",
        "maintainers": [{"name": "someone", "email": "someone@example.com"}]}
-NPM_SCOPED = {"name": "@scope/tool", "version": "0.1.0", "license": "MIT"}
+NPM_SCOPED = {"name": "@scope/tool", "version": "0.1.0", "license": "MIT", "deprecated": True}
 GEM = {"name": "rails", "version": "8.1.0", "version_created_at": "2026-10-01T00:00:00Z", "licenses": ["MIT"],
        "info": "Full-stack web framework", "homepage_uri": "https://rubyonrails.org",
        "source_code_uri": "https://github.com/rails/rails/tree/v8.1.0", "downloads": 600000000,
@@ -99,6 +99,9 @@ class _Server:
                     body, ctype = json.dumps(NPM), "application/json"
                 elif u.path == "/npm/@scope%2Ftool/latest":
                     body, ctype = json.dumps(NPM_SCOPED), "application/json"
+                elif u.path == "/npm-search":                       # the only place that has the date
+                    dated = dict(NPM, date="2018-04-09T01:13:18Z")
+                    body, ctype = json.dumps({"objects": [{"package": dated}]}), "application/json"
                 elif u.path == "/gems/api/v1/gems/rails.json":
                     body, ctype = json.dumps(GEM), "application/json"
                 elif u.path == "/packages/symfony/console.json":
@@ -183,6 +186,7 @@ def test_events(storage, srv):
 
 def test_package_info(storage, srv, monkeypatch):
     monkeypatch.setattr(PackageInfo, "NPM", srv.base + "/npm/{}/latest")
+    monkeypatch.setattr(PackageInfo, "NPM_DATE", srv.base + "/npm-search?text={}")
     monkeypatch.setattr(PackageInfo, "RUBYGEMS", srv.base + "/gems/api/v1/gems/{}.json")
     monkeypatch.setattr(PackageInfo, "PACKAGIST", srv.base + "/packages/{}.json")
     rec = run_actor("package-info", {"packages": ["npm:left-pad", "npm:@scope/tool", "rubygems:rails",
@@ -192,11 +196,12 @@ def test_package_info(storage, srv, monkeypatch):
     assert rec["status"] == "SUCCEEDED", rec
     by = {i["name"]: i for i in _items(storage, rec)}
     lp = by["left-pad"]
+    assert lp["publishedAt"] == "2018-04-09T01:13:18Z" and by["@scope/tool"]["publishedAt"] is None
     assert lp["version"] == "1.3.0" and lp["license"] == "WTFPL" and lp["repository"] == "https://github.com/left-pad/left-pad"
     assert lp["dependencies"] == ["a ~1.0.0", "b ^2.0.0"] and lp["dependencyCount"] == 2
     assert lp["deprecated"] and "deprecated" in lp["issues"]
     assert "someone@example.com" not in json.dumps(lp)              # maintainers are never read
-    assert by["@scope/tool"]["version"] == "0.1.0"
+    assert by["@scope/tool"]["version"] == "0.1.0" and "deprecated" in by["@scope/tool"]["issues"]
     rails = by["rails"]
     assert rails["dependencies"] == ["activesupport = 8.1.0"] and rails["downloads"] == 600000000
     assert "authors" not in rails and rails["publishedAt"] == "2026-10-01T00:00:00Z"

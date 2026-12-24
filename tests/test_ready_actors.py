@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from raw_site import RawSite, answer
 from ww_scraper.actor import InputError, run_actor
 from ww_scraper.actors.contact_details import is_role_address, social_profile
 from ww_scraper.actors.job_postings import JobPostings
@@ -203,6 +204,28 @@ def test_job_watch_reports_only_new_postings(storage, apis):
     assert [i["title"] for i in second] == ["AI Integration Engineer"] and out2["new"] == 1
 
 
+def test_a_job_watch_of_an_older_version_goes_on(storage):
+    """The keys are the ones 1.1.0 stored for these postings; none of them comes back as a new one."""
+    seen = {"schema.org:Adler &amp; Syn :bc4314b69ef02691":
+                {"title": "Relative address", "url": "/oferty/7", "hiringOrganization": {"name": "Adler &amp; Syn "}},
+            "schema.org:Adler:0fab486c49028292":
+                {"title": "Whole address", "url": "https://firma.example/oferty/8?x=1", "hiringOrganization": "Adler"},
+            "schema.org:Żółw:7947b2fe4b923bed":
+                {"title": "Zażółć", "url": "https://firma.example/oferty/zażółć", "hiringOrganization": {"name": "Żółw"}},
+            "schema.org:Adler:123": {"title": "Number", "identifier": {"value": 123}, "hiringOrganization": {"name": "Adler"}},
+            "schema.org:Adler: A-7 ": {"title": "Name", "identifier": " A-7 ", "hiringOrganization": {"name": "Adler"}},
+            "schema.org:Adler, Syn:9":
+                {"title": "Two", "identifier": "9", "hiringOrganization": [{"name": "Adler"}, {"name": "Syn"}]}}
+    postings = [{"@type": "JobPosting", **p} for p in [*seen.values(), {"title": "A new one", "identifier": "10"}]]
+    page = f'<script type="application/ld+json">{json.dumps(postings)}</script>'
+    storage.kv("watch-mine").set("SEEN", sorted(seen))
+    with RawSite({"/careers": answer(200, page.encode())}) as raw:
+        watch = {"boards": [raw.base + "/careers"], "watchName": "mine", "maxPagesPerSite": 1}
+        for wanted in (["A new one"], []):
+            rec = run_actor("job-postings", watch, storage, allow_loopback=True)
+            assert [j["title"] for j in storage.dataset(rec["id"]).items()] == wanted
+
+
 def test_job_board_specs_are_validated(storage, apis):
     for bad in ("workday:acme", "greenhouse:../../etc", "lever:a/b", "greenhouse:"):
         rec = run_actor("job-postings", {"boards": [bad], "minIntervalSecs": 0}, storage, allow_loopback=True)
@@ -238,6 +261,19 @@ def test_places_masks_phone_by_default_and_filters_website(storage, apis):
                                            "onlyWithWebsite": True, "endpoint": apis.base + "/api/interpreter"})
     assert [i["name"] for i in items] == ["Kawiarnia A"] and items[0]["phone"] == "[phone]"
     assert "(around:500,54.35,18.65)" in apis.queries[-1]
+
+
+@pytest.mark.parametrize("body, names", [
+    (b'[]', None), (b'{"elements": {"type": "node"}}', None), (b'{"remark": "runtime error: out of memory", "elements": []}', None),
+    (b'{"remark": ["odd"], "elements": [{"type": "node", "id": [1], "tags": {"name": "A"}}, {"type": "node", "id": [1]}, 7]}', ["A"])])
+def test_places_reads_only_what_an_overpass_answer_can_be(storage, body, names):
+    with RawSite({None: answer(200, body, "application/json")}) as site:
+        rec = run_actor("places", {"category": "cafe", "city": "Gdańsk", "endpoint": site.base + "/api/interpreter",
+                                   "minIntervalSecs": 0}, storage, allow_loopback=True)
+    if names is None:
+        assert rec["status"] == "FAILED" and rec["statusMessage"].startswith("RuntimeError: Overpass API: "), rec["statusMessage"]
+    else:
+        assert [i["name"] for i in storage.dataset(rec["id"]).iter_items()] == names
 
 
 def test_places_query_is_injection_safe_and_bounded():

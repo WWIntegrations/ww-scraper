@@ -1,0 +1,43 @@
+{
+  "id": "20261223205552-d4263462",
+  "actId": "website-content-crawler",
+  "status": "SUCCEEDED",
+  "createdAt": "2026-12-23T20:55:52.877Z",
+  "startedAt": "2026-12-23T20:55:52.879Z",
+  "finishedAt": "2026-12-23T20:55:52.882Z",
+  "statusMessage": "stopped at maxItems=2",
+  "resumedFrom": null,
+  "options": {
+    "maxItems": 2
+  },
+  "taskName": null,
+  "actVersion": "1.1.0",
+  "defaultDatasetId": "20261223205552-d4263462",
+  "defaultKeyValueStoreId": "20261223205552-d4263462",
+  "defaultRequestQueueId": "20261223205552-d4263462",
+  "stats": {
+    "requests": 2,
+    "retries": 0,
+    "robotsBlocked": 0,
+    "ssrfBlocked": 0,
+    "failed": 0,
+    "pages": 2,
+    "bytes": 253,
+    "items": 2,
+    "rendered": 0,
+    "renderFailed": 0,
+    "throttled": 0,
+    "durationMillis": 3
+  },
+  "itemCount": 2,
+  "output": {
+    "items": {
+      "title": "Items",
+      "url": "/v2/datasets/20261223205552-d4263462/items"
+    },
+    "summary": {
+      "title": "Summary (OUTPUT)",
+      "url": "/v2/key-value-stores/20261223205552-d4263462/records/OUTPUT"
+    }
+  }
+}

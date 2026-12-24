@@ -1,0 +1,253 @@
+{
+ "date": "2026-12-24",
+ "sets": {
+  "wcxb": {
+   "commit": "c039d5ee9f5a3a984a0e167e63aacd04e76e78a9",
+   "sha256": "b20f3fe87e09827aeaaaeadc0bb495b3651967802625677259c74a962fc50ecb"
+  },
+  "articles": {
+   "commit": "4a3bc979f76c0df73cb95fe272e2fc1b96f9f010",
+   "sha256": "88e8b1b5906f40e83a93de032b5c80d3ecd6d543866456e88f7e1118d8514b17"
+  }
+ },
+ "versions": {
+  "2.0.0": {
+   "wcxb dev": {
+    "all": {
+     "pages": 1497,
+     "precision": 0.829,
+     "recall": 0.952,
+     "f1": 0.865
+    },
+    "article": {
+     "pages": 793,
+     "precision": 0.918,
+     "recall": 0.991,
+     "f1": 0.946
+    },
+    "article, its text alone": {
+     "pages": 793,
+     "precision": 0.937,
+     "recall": 0.989,
+     "f1": 0.956
+    },
+    "service": {
+     "pages": 165,
+     "precision": 0.809,
+     "recall": 0.959,
+     "f1": 0.856
+    },
+    "product": {
+     "pages": 119,
+     "precision": 0.569,
+     "recall": 0.872,
+     "f1": 0.638
+    },
+    "collection": {
+     "pages": 117,
+     "precision": 0.67,
+     "recall": 0.866,
+     "f1": 0.718
+    },
+    "forum": {
+     "pages": 113,
+     "precision": 0.712,
+     "recall": 0.893,
+     "f1": 0.758
+    },
+    "listing": {
+     "pages": 99,
+     "precision": 0.703,
+     "recall": 0.861,
+     "f1": 0.735
+    },
+    "documentation": {
+     "pages": 91,
+     "precision": 0.921,
+     "recall": 0.984,
+     "f1": 0.942
+    }
+   },
+   "wcxb test": {
+    "all": {
+     "pages": 511,
+     "precision": 0.854,
+     "recall": 0.969,
+     "f1": 0.891
+    },
+    "article": {
+     "pages": 257,
+     "precision": 0.925,
+     "recall": 0.986,
+     "f1": 0.946
+    },
+    "article, its text alone": {
+     "pages": 257,
+     "precision": 0.943,
+     "recall": 0.984,
+     "f1": 0.955
+    },
+    "service": {
+     "pages": 59,
+     "precision": 0.805,
+     "recall": 0.931,
+     "f1": 0.846
+    },
+    "forum": {
+     "pages": 51,
+     "precision": 0.789,
+     "recall": 0.97,
+     "f1": 0.858
+    },
+    "documentation": {
+     "pages": 42,
+     "precision": 0.945,
+     "recall": 0.987,
+     "f1": 0.959
+    },
+    "listing": {
+     "pages": 40,
+     "precision": 0.684,
+     "recall": 0.918,
+     "f1": 0.746
+    },
+    "collection": {
+     "pages": 34,
+     "precision": 0.705,
+     "recall": 0.954,
+     "f1": 0.776
+    },
+    "product": {
+     "pages": 28,
+     "precision": 0.702,
+     "recall": 0.944,
+     "f1": 0.779
+    }
+   },
+   "articles": {
+    "all": {
+     "pages": 181,
+     "precision": 0.861,
+     "recall": 0.995,
+     "f1": 0.923
+    },
+    "article, its text alone": {
+     "pages": 181,
+     "precision": 0.944,
+     "recall": 0.993,
+     "f1": 0.968
+    }
+   }
+  },
+  "1.1.0": {
+   "wcxb dev": {
+    "all": {
+     "pages": 1497,
+     "precision": 0.775,
+     "recall": 0.894,
+     "f1": 0.794
+    },
+    "article": {
+     "pages": 793,
+     "precision": 0.86,
+     "recall": 0.938,
+     "f1": 0.875
+    },
+    "service": {
+     "pages": 165,
+     "precision": 0.772,
+     "recall": 0.875,
+     "f1": 0.774
+    },
+    "product": {
+     "pages": 119,
+     "precision": 0.482,
+     "recall": 0.801,
+     "f1": 0.541
+    },
+    "collection": {
+     "pages": 117,
+     "precision": 0.621,
+     "recall": 0.85,
+     "f1": 0.679
+    },
+    "forum": {
+     "pages": 113,
+     "precision": 0.634,
+     "recall": 0.763,
+     "f1": 0.636
+    },
+    "listing": {
+     "pages": 99,
+     "precision": 0.669,
+     "recall": 0.795,
+     "f1": 0.67
+    },
+    "documentation": {
+     "pages": 91,
+     "precision": 0.905,
+     "recall": 0.986,
+     "f1": 0.934
+    }
+   },
+   "wcxb test": {
+    "all": {
+     "pages": 511,
+     "precision": 0.8,
+     "recall": 0.917,
+     "f1": 0.828
+    },
+    "article": {
+     "pages": 257,
+     "precision": 0.873,
+     "recall": 0.952,
+     "f1": 0.894
+    },
+    "service": {
+     "pages": 59,
+     "precision": 0.724,
+     "recall": 0.782,
+     "f1": 0.702
+    },
+    "forum": {
+     "pages": 51,
+     "precision": 0.722,
+     "recall": 0.903,
+     "f1": 0.765
+    },
+    "documentation": {
+     "pages": 42,
+     "precision": 0.921,
+     "recall": 0.989,
+     "f1": 0.946
+    },
+    "listing": {
+     "pages": 40,
+     "precision": 0.661,
+     "recall": 0.835,
+     "f1": 0.706
+    },
+    "collection": {
+     "pages": 34,
+     "precision": 0.637,
+     "recall": 0.921,
+     "f1": 0.721
+    },
+    "product": {
+     "pages": 28,
+     "precision": 0.642,
+     "recall": 0.923,
+     "f1": 0.733
+    }
+   },
+   "articles": {
+    "all": {
+     "pages": 181,
+     "precision": 0.797,
+     "recall": 0.965,
+     "f1": 0.873
+    }
+   }
+  }
+ }
+}

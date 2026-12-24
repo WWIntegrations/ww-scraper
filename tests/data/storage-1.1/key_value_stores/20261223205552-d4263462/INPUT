@@ -1,0 +1,21 @@
+{
+  "startUrls": [
+    "http://127.0.0.1:55677/"
+  ],
+  "maxPages": 20,
+  "maxDepth": 2,
+  "includeGlobs": [],
+  "excludeGlobs": [],
+  "maxBytesPerPage": 5000000,
+  "minIntervalSecs": 0.0,
+  "maxConcurrency": 1,
+  "autoscaleConcurrency": false,
+  "render": false,
+  "acceptLanguage": "",
+  "waitForSelector": "",
+  "browserActions": [],
+  "screenshot": "",
+  "screenshotFormat": "png",
+  "pdf": false,
+  "redactPii": true
+}

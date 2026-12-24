@@ -9,6 +9,7 @@ import pytest
 
 from ww_scraper import doctor
 from ww_scraper.__main__ import main
+from ww_scraper.actor import run_actor
 
 ENV = ("WW_SCRAPER_CHROME", "WW_SCRAPER_OSM_DIR", "WW_SCRAPER_API_TOKEN", "WW_SCRAPER_WEBHOOK_HOSTS",
        "WW_SCRAPER_WEBHOOK_SECRET", "WW_SCRAPER_CHROME_ARGS", "HTTP_PROXY", "HTTPS_PROXY",
@@ -16,7 +17,7 @@ ENV = ("WW_SCRAPER_CHROME", "WW_SCRAPER_OSM_DIR", "WW_SCRAPER_API_TOKEN", "WW_SC
 
 
 @pytest.fixture(autouse=True)
-def clean_env(monkeypatch, tmp_path):
+def clean_env(monkeypatch, tmp_path, authority):
     for k in ENV:
         monkeypatch.delenv(k, raising=False)
     fake = tmp_path / "chrome"
@@ -47,10 +48,10 @@ def test_healthy_machine_exits_zero_and_names_every_check(tmp_path, capsys, no_n
     code, out, _ = run_cli(capsys, "--json", "--storage", str(tmp_path / "storage"))
     assert code == 0
     got = by_name(json.loads(out))
-    for name in ("python", "packages", "storage", "browser", "osm", "user-agent", "proxy", "api-token",
+    for name in ("python", "packages", "certificates", "storage", "browser", "osm", "user-agent", "proxy", "api-token",
                  "webhooks"):
         assert name in got, name
-    assert got["python"]["status"] == "ok"
+    assert got["python"]["status"] == "ok" and got["certificates"]["detail"].startswith("trusted certificate authorities: 1,")
     assert got["storage"]["status"] == "ok" and "will be created" in got["storage"]["detail"]
     assert got["browser"]["status"] == "ok" and "Chromium 140.0.7339.0" in got["browser"]["detail"]
     assert all(r["status"] in ("ok", "warn", "fail", "off") for r in got.values())
@@ -62,6 +63,19 @@ def test_text_report_one_line_per_check(tmp_path, capsys):
     assert code == 0
     assert any(ln.startswith("ok") and "browser" in ln for ln in lines)
     assert lines[-1].startswith(("all checks passed", "no failures"))
+
+
+def test_certificates_that_cannot_be_read_are_named_here_and_by_a_run(monkeypatch, tmp_path, capsys, storage):
+    """Every https page of such a computer said "internal error: OSError"."""
+    gone = str(tmp_path / "gone.crt")
+    monkeypatch.setattr("requests.adapters.DEFAULT_CA_BUNDLE_PATH", gone)
+    monkeypatch.setattr("requests.certs.where", lambda: gone)
+    code, out, _ = run_cli(capsys, "--storage", str(tmp_path))
+    assert code == 1 and "fail  certificates the list of certificates this computer trusts cannot be read (No such file" in out
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        rec = run_actor("read-page", {"startUrls": [f"https://127.0.0.1:{server.getsockname()[1]}/"]}, storage, allow_loopback=True)
+    reason = storage.kv(rec["id"]).get("FAILED_REQUESTS")[0]["reason"]
+    assert "certificates this computer trusts cannot be read" in reason and str(tmp_path) not in reason
 
 
 def test_a_chrome_override_that_points_nowhere_fails(monkeypatch, tmp_path, capsys):

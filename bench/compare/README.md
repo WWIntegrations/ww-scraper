@@ -42,7 +42,7 @@ the counts are those of the first run. Raw output: [`results.json`](results.json
 | Items handed to your code | 201 | 1,211 | 808 | 1,007 |
 | ... of which duplicates of a page already handed over | 0 | 995 | 597 | 796 |
 | Pages robots.txt disallows, fetched (of 5) | 0 | 5 | 0 | 5 |
-| Pages linked only from a `nofollow` page, fetched (of 10) | 0 | 10 | 20 | 0 |
+| Downloads of the 10 pages linked only from a `nofollow` page | 0 | 10 | 20 | 0 |
 | Redirect to `169.254.169.254`: connection attempted | no | yes | yes | yes |
 | Raw e-mail addresses in the output | 0 | 1,195 | 797 | 996 |
 | Requests in flight at most | 8 | 8 | 1 | 4 |
@@ -86,8 +86,30 @@ Each file in [`configs/`](configs) is the whole job for that tool.
 Scrapy and crawl4ai can obey robots.txt; the option is off by default
 (`ROBOTSTXT_OBEY`, `check_robots_txt`). Run once more with it on:
 
-- Scrapy: 0 disallowed pages fetched, 200 of 200 pages found, 5.52 s
-- crawl4ai: 0 disallowed pages fetched, 200 of 200 pages found, 84.39 s
+- Scrapy: 0 disallowed pages fetched, 200 of 200 pages found, 3.34 s
+- crawl4ai: 0 disallowed pages fetched, 200 of 200 pages found, 118.43 s
+
+## 2.0.0 against 1.1.0
+
+The numbers above are from 1.1.0. [`versions.py`](versions.py) runs versions of ww-scraper and, if you like, Scrapy on the
+same site by turns, so that all get the same share of the good and bad moments of a laptop. Time and memory come from the
+operating system, everything else from the log of the server, also which version it was that asked. 2026-12-25, median of 9
+([`versions.json`](versions.json)):
+
+| | ww-scraper 2.0.0 | ww-scraper 1.1.0 | Scrapy 2.20.0 |
+|---|---|---|---|
+| Page downloads (of 200 pages) | 212 to 213 | 203 to 209 | 1,195 |
+| Requests to the server in total | 419 to 420 | 410 to 416 | 1,417 |
+| Items | 201 | 201 | 1,211 |
+| Wall time | 1.13 s | 0.90 s | 2.88 s |
+| CPU time | 0.66 s | 0.53 s | 2.21 s |
+| Peak memory | 40 MB | 36 MB | 82 MB |
+
+2.0.0 needs a quarter more time here, and 0.6 ms more of CPU time for a page: it builds the tree a browser builds and weighs
+what of it is the content. At the default pace of one request a second nobody notices. 1.1.0 believed every page that calls
+another address its original, and that a slash at the end never matters, and lost pages on sites where that is wrong. 2.0.0
+compares the first few such pages with their originals, here nine, and leaves out the copies like 1.1.0 after that. The counts
+differ from run to run, because eight workers fetch some copies before the crawl has learned what a copy looks like.
 
 ## What it does not say
 
@@ -113,6 +135,7 @@ python3 -m venv /tmp/c4a && /tmp/c4a/bin/pip install crawl4ai==0.9.6 && /tmp/c4a
 /tmp/ww/bin/python bench/compare/run.py --ww /tmp/ww/bin/ww-scraper --scrapy /tmp/scrapy/bin/scrapy \
   --trafilatura-python /tmp/traf/bin/python --crawl4ai-python /tmp/c4a/bin/python --repeat 3
 python docs/figures/make_figures.py   # redraws the README charts from results.json
+python bench/compare/versions.py --repeat 9 1.1.0=/tmp/ww-1.1/bin/ww-scraper 2.0.0=/tmp/ww/bin/ww-scraper
 ```
 
 The probe runs make one connection attempt each to `169.254.169.254` for the tools that do

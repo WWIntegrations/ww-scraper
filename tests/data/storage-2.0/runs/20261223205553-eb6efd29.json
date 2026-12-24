@@ -1,0 +1,46 @@
+{
+  "id": "20261223205553-eb6efd29",
+  "actId": "read-page",
+  "status": "SUCCEEDED",
+  "createdAt": "2026-12-23T20:55:53.054Z",
+  "startedAt": "2026-12-23T20:55:53.056Z",
+  "finishedAt": "2026-12-23T20:55:56.065Z",
+  "statusMessage": "1 page(s) read",
+  "resumedFrom": null,
+  "options": {
+    "timeoutSecs": 120.0,
+    "purpose": "ai-input"
+  },
+  "taskName": null,
+  "actVersion": "2.0.0",
+  "defaultDatasetId": "20261223205553-eb6efd29",
+  "defaultKeyValueStoreId": "20261223205553-eb6efd29",
+  "defaultRequestQueueId": "20261223205553-eb6efd29",
+  "stats": {
+    "requests": 2,
+    "retries": 0,
+    "robotsBlocked": 0,
+    "ssrfBlocked": 0,
+    "failed": 0,
+    "pages": 1,
+    "bytes": 141,
+    "items": 1,
+    "rendered": 0,
+    "renderFailed": 0,
+    "throttled": 0,
+    "answered": 3,
+    "usageUnknown": 1,
+    "durationMillis": 3008
+  },
+  "itemCount": 1,
+  "output": {
+    "items": {
+      "title": "Items",
+      "url": "/v2/datasets/20261223205553-eb6efd29/items"
+    },
+    "summary": {
+      "title": "Summary (OUTPUT)",
+      "url": "/v2/key-value-stores/20261223205553-eb6efd29/records/OUTPUT"
+    }
+  }
+}

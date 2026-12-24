@@ -1,0 +1,274 @@
+{
+ "date": "2026-12-25",
+ "wwScraper": "2.0.0",
+ "python": "3.12.15",
+ "same": 1704,
+ "other": 29,
+ "skipped": {
+  "fragments": 206,
+  "scripts off": 28,
+  "scripts change the page": 6
+ },
+ "files": {
+  "adoption01.dat": {
+   "blob": "38f98efded0ae8a4f096f4c1cebba64a914241ea",
+   "same": 17,
+   "other": 0
+  },
+  "adoption02.dat": {
+   "blob": "880cb505a660efdcacd287d50702d6b68a1c94d7",
+   "same": 4,
+   "other": 0
+  },
+  "blocks.dat": {
+   "blob": "a1a9c75218865eaad103a1cbb77263e566868ad2",
+   "same": 48,
+   "other": 0
+  },
+  "comments01.dat": {
+   "blob": "f9a4ece8b5b3b6d1fa1dcfd77a75fb541797e8ef",
+   "same": 16,
+   "other": 0
+  },
+  "doctype01.dat": {
+   "blob": "9efdaf704bc3c55a36db4cad06e1b323d51486bf",
+   "same": 36,
+   "other": 1
+  },
+  "domjs-unsafe.dat": {
+   "blob": "0a1b10f96d9d62a67d631c640cf0bd68637da63d",
+   "same": 48,
+   "other": 1
+  },
+  "entities01.dat": {
+   "blob": "9bacebea050d93acf8ddea2bac5d9e4dbd3efbdf",
+   "same": 73,
+   "other": 2
+  },
+  "entities02.dat": {
+   "blob": "74965a35f76509d1cd5306112e8d51851d1d6fef",
+   "same": 26,
+   "other": 0
+  },
+  "html5test-com.dat": {
+   "blob": "d5462575426533d7830c23eee0457451f4b3c4bf",
+   "same": 30,
+   "other": 0
+  },
+  "inbody01.dat": {
+   "blob": "10f6520f6fe0c64ac57ebee89bdbbbeac1a3849c",
+   "same": 4,
+   "other": 0
+  },
+  "isindex.dat": {
+   "blob": "733f82ea8eef7314b41711d938e056f75a440ca1",
+   "same": 4,
+   "other": 0
+  },
+  "main-element.dat": {
+   "blob": "4b103bb0fa34ce745afe2a995c8020a90018bfa0",
+   "same": 3,
+   "other": 0
+  },
+  "menuitem-element.dat": {
+   "blob": "f7c8e2c3ca74eb1468ce76170d536cbceb70819c",
+   "same": 20,
+   "other": 0
+  },
+  "namespace-sensitivity.dat": {
+   "blob": "050dca752284fbbee72942aa156cc260f784e5c2",
+   "same": 1,
+   "other": 0
+  },
+  "pending-spec-changes-plain-text-unsafe.dat": {
+   "blob": "2c546d40b8b1d8a918878a64d19d36dc7fe29204",
+   "same": 1,
+   "other": 0
+  },
+  "pending-spec-changes.dat": {
+   "blob": "1647d7f23a96e03d085c03e6a7c87ddd439c0d2d",
+   "same": 3,
+   "other": 0
+  },
+  "plain-text-unsafe.dat": {
+   "blob": "87a909f0bb7dd5088cb0bb3929bf142e0204be85",
+   "same": 42,
+   "other": 0
+  },
+  "processing-instructions.dat": {
+   "blob": "c516eab0943042edb5cca8562c4087329843814b",
+   "same": 123,
+   "other": 0
+  },
+  "quirks01.dat": {
+   "blob": "bc58de5ca0b6f77461708fff88b06c2f5a4d3780",
+   "same": 4,
+   "other": 0
+  },
+  "ruby.dat": {
+   "blob": "f4e5e4e48d72f3cd67a56766d898ea5b9f4ce338",
+   "same": 21,
+   "other": 0
+  },
+  "scriptdata01.dat": {
+   "blob": "6abcb6571cf59aa10984e3dced97932f35f74065",
+   "same": 26,
+   "other": 0
+  },
+  "search-element.dat": {
+   "blob": "052ee598f5c0a350bcf94c6c9017b49bf2562a92",
+   "same": 8,
+   "other": 0
+  },
+  "tables01.dat": {
+   "blob": "40798881618870966bce094d37b5ebd158911952",
+   "same": 19,
+   "other": 0
+  },
+  "template.dat": {
+   "blob": "11888f306c6ac5a1d560cef797ed813f9b04db21",
+   "same": 112,
+   "other": 11
+  },
+  "tests1.dat": {
+   "blob": "c4837b472376b1f95814f4dd58a2cb2f8718065d",
+   "same": 111,
+   "other": 1
+  },
+  "tests10.dat": {
+   "blob": "3b311e4e03cd861cfd13391682ef0cb7d39962d0",
+   "same": 54,
+   "other": 0
+  },
+  "tests11.dat": {
+   "blob": "b9901e79ec4054762a2bdf134b991dea8829b009",
+   "same": 13,
+   "other": 0
+  },
+  "tests12.dat": {
+   "blob": "63107d277b6a7f1597155ad2527868bbc2c323de",
+   "same": 2,
+   "other": 0
+  },
+  "tests14.dat": {
+   "blob": "a08b7649ebab76276be3c38d19e75bb9598e5731",
+   "same": 7,
+   "other": 0
+  },
+  "tests15.dat": {
+   "blob": "93d06a871708a2929e900c331adec80d3697709e",
+   "same": 14,
+   "other": 0
+  },
+  "tests16.dat": {
+   "blob": "05f34c13e33d3329ee9a4acdbc29d14c84d7d7c5",
+   "same": 191,
+   "other": 0
+  },
+  "tests17.dat": {
+   "blob": "1c472d1dc1eb8901912449ac00937650f0e69465",
+   "same": 13,
+   "other": 0
+  },
+  "tests18.dat": {
+   "blob": "a3bb69a16ef57fef47ced9bc3593a68e89e7d0f1",
+   "same": 35,
+   "other": 0
+  },
+  "tests19.dat": {
+   "blob": "8b133d39a6f75c9c033fe317ac7a06a8eb995f92",
+   "same": 102,
+   "other": 5
+  },
+  "tests2.dat": {
+   "blob": "9232edde3091880495754475f98377a25c682639",
+   "same": 63,
+   "other": 0
+  },
+  "tests20.dat": {
+   "blob": "80c57d1aaa7219c70f5eb63e0625525492a1a828",
+   "same": 64,
+   "other": 0
+  },
+  "tests21.dat": {
+   "blob": "a926b1384e9798fd7ba7e1620b3a2de541ed9bc0",
+   "same": 23,
+   "other": 0
+  },
+  "tests22.dat": {
+   "blob": "31e6d9e331042da8dc42c1d46776691ff30f1fb3",
+   "same": 5,
+   "other": 0
+  },
+  "tests23.dat": {
+   "blob": "49e4a4ace58be40162fbeb8c900a4c0053fa8b58",
+   "same": 5,
+   "other": 0
+  },
+  "tests24.dat": {
+   "blob": "f6dc7eb48a53d7417418f8827c9a24031b5edcd7",
+   "same": 8,
+   "other": 0
+  },
+  "tests25.dat": {
+   "blob": "5bb369b262660dd58d1ae606717cab6359b3c421",
+   "same": 26,
+   "other": 0
+  },
+  "tests26.dat": {
+   "blob": "1ba2be2dc86699794285b2481b87c54efeb89004",
+   "same": 20,
+   "other": 0
+  },
+  "tests3.dat": {
+   "blob": "c7583d99e8b698287e1a45042126485c42d3c174",
+   "same": 24,
+   "other": 0
+  },
+  "tests5.dat": {
+   "blob": "1ef8cae421386e5d1faaae4a2be85c267aa8f9b8",
+   "same": 13,
+   "other": 3
+  },
+  "tests6.dat": {
+   "blob": "8c36dd3d56c0573112e770f0dc7239fa957d1654",
+   "same": 39,
+   "other": 0
+  },
+  "tests7.dat": {
+   "blob": "aa7e16b408e2e68e0c94c998505980d7aa7b99e1",
+   "same": 33,
+   "other": 0
+  },
+  "tests8.dat": {
+   "blob": "d532801e497da812cc7eb2ac89bdc9299829a33e",
+   "same": 10,
+   "other": 0
+  },
+  "tests9.dat": {
+   "blob": "1456324ffc21f3c2c10c2e8aa7ada6b3a5edd62d",
+   "same": 27,
+   "other": 0
+  },
+  "tricky01.dat": {
+   "blob": "753502a2619e0ba75fcb93957c6d2e544183f561",
+   "same": 9,
+   "other": 0
+  },
+  "void-in-phrasing.dat": {
+   "blob": "b7dbd1e7cec2a8420cd50006edfc9790414034b5",
+   "same": 13,
+   "other": 0
+  },
+  "webkit01.dat": {
+   "blob": "fc7f5c80e07e4b1f4833dcbda5fef2df1b2291b2",
+   "same": 51,
+   "other": 1
+  },
+  "webkit02.dat": {
+   "blob": "47a3c5713ea8646ca4c825846969b150cdf28154",
+   "same": 40,
+   "other": 4
+  }
+ }
+}

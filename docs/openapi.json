@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ww-scraper local API",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "description": "Binds to 127.0.0.1 only. Every /v2 route needs a Bearer token; requests with a non-loopback Host or Origin header are refused."
   },
   "servers": [
@@ -37,6 +37,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -64,6 +67,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -89,6 +95,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -116,6 +125,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -152,6 +164,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -224,6 +239,42 @@
             "description": "JSON object of post-run checks, e.g. {\"minItems\": 1}"
           },
           {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"
+          },
+          {
+            "name": "requireSignal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "with purpose: also leave out pages with no permitting signal"
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "keep the pages as served (WARC) for replay and verify"
+          },
+          {
+            "name": "archiveMaxMb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "with archive: stop adding to it at this size (default 1024)"
+          },
+          {
             "name": "waitForFinish",
             "in": "query",
             "required": false,
@@ -251,6 +302,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -277,6 +331,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -292,6 +349,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -328,6 +388,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -353,6 +416,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -425,6 +491,42 @@
             "description": "JSON object of post-run checks, e.g. {\"minItems\": 1}"
           },
           {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"
+          },
+          {
+            "name": "requireSignal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "with purpose: also leave out pages with no permitting signal"
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "keep the pages as served (WARC) for replay and verify"
+          },
+          {
+            "name": "archiveMaxMb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "with archive: stop adding to it at this size (default 1024)"
+          },
+          {
             "name": "waitForFinish",
             "in": "query",
             "required": false,
@@ -452,6 +554,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -478,6 +583,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -505,6 +613,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -577,6 +688,42 @@
             "description": "JSON object of post-run checks, e.g. {\"minItems\": 1}"
           },
           {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"
+          },
+          {
+            "name": "requireSignal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "with purpose: also leave out pages with no permitting signal"
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "keep the pages as served (WARC) for replay and verify"
+          },
+          {
+            "name": "archiveMaxMb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "with archive: stop adding to it at this size (default 1024)"
+          },
+          {
             "name": "waitForFinish",
             "in": "query",
             "required": false,
@@ -604,6 +751,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -683,6 +833,42 @@
               "type": "string"
             },
             "description": "JSON object of post-run checks, e.g. {\"minItems\": 1}"
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"
+          },
+          {
+            "name": "requireSignal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "with purpose: also leave out pages with no permitting signal"
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "keep the pages as served (WARC) for replay and verify"
+          },
+          {
+            "name": "archiveMaxMb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "with archive: stop adding to it at this size (default 1024)"
           },
           {
             "name": "waitForFinish",
@@ -820,6 +1006,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -901,6 +1090,42 @@
             "description": "JSON object of post-run checks, e.g. {\"minItems\": 1}"
           },
           {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"
+          },
+          {
+            "name": "requireSignal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "with purpose: also leave out pages with no permitting signal"
+          },
+          {
+            "name": "archive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "keep the pages as served (WARC) for replay and verify"
+          },
+          {
+            "name": "archiveMaxMb",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "with archive: stop adding to it at this size (default 1024)"
+          },
+          {
             "name": "waitForFinish",
             "in": "query",
             "required": false,
@@ -928,6 +1153,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -964,6 +1192,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -991,6 +1222,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -1016,6 +1250,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1151,6 +1388,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1178,6 +1418,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1205,6 +1448,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -1230,6 +1476,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1266,6 +1515,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1302,6 +1554,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -1336,6 +1591,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         },
         "requestBody": {
@@ -1375,6 +1633,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1392,6 +1653,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1419,6 +1683,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1446,6 +1713,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       },
@@ -1471,6 +1741,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1507,6 +1780,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1552,6 +1828,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }
@@ -1588,6 +1867,9 @@
           },
           "404": {
             "description": "not found"
+          },
+          "500": {
+            "description": "the storage directory refuses, or an error nobody expected"
           }
         }
       }

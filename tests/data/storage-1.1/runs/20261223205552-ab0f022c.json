@@ -1,0 +1,41 @@
+{
+  "id": "20261223205552-ab0f022c",
+  "actId": "change-monitor",
+  "status": "SUCCEEDED",
+  "createdAt": "2026-12-23T20:55:52.883Z",
+  "startedAt": "2026-12-23T20:55:52.884Z",
+  "finishedAt": "2026-12-23T20:55:52.892Z",
+  "statusMessage": "",
+  "resumedFrom": null,
+  "options": {},
+  "taskName": null,
+  "actVersion": "1.1.0",
+  "defaultDatasetId": "20261223205552-ab0f022c",
+  "defaultKeyValueStoreId": "20261223205552-ab0f022c",
+  "defaultRequestQueueId": "20261223205552-ab0f022c",
+  "stats": {
+    "requests": 5,
+    "retries": 0,
+    "robotsBlocked": 0,
+    "ssrfBlocked": 0,
+    "failed": 0,
+    "pages": 4,
+    "bytes": 417,
+    "items": 4,
+    "rendered": 0,
+    "renderFailed": 0,
+    "throttled": 0,
+    "durationMillis": 6
+  },
+  "itemCount": 4,
+  "output": {
+    "items": {
+      "title": "Items",
+      "url": "/v2/datasets/20261223205552-ab0f022c/items"
+    },
+    "summary": {
+      "title": "Summary (OUTPUT)",
+      "url": "/v2/key-value-stores/20261223205552-ab0f022c/records/OUTPUT"
+    }
+  }
+}

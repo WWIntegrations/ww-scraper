@@ -45,16 +45,16 @@ def test_errors_in_polish():
 
 
 def test_bool_is_not_integer():
-    _, errors = validate_input(SCHEMA, {"startUrls": ["x"], "maxPages": True})
+    _, errors = validate_input(SCHEMA, {"startUrls": ["https://a.test/"], "maxPages": True})
     assert errors == ["maxPages: expected integer"]
 
 
 def test_registry_has_all_actors_with_schemas():
     assert set(ACTORS) == {"website-content-crawler", "sitemap", "seo-audit",
                            "security-headers", "llms-txt", "link-checker", "media-collector",
-                           "robots-audit", "structured-data", "change-monitor", "feed-reader",
+                           "robots-audit", "usage-rights", "extract", "structured-data", "change-monitor", "feed-reader",
                            "job-postings", "places", "product-catalog", "contact-details",
-                           "lead-list", "pipeline", "articles", "events", "package-info", "screenshot"}
+                           "lead-list", "pipeline", "articles", "events", "package-info", "screenshot", "read-page"}
     for a in ACTORS.values():
         d = a.describe()
         assert d["name"] and d["inputSchema"]["properties"]

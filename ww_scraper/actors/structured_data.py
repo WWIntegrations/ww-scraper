@@ -3,39 +3,13 @@ JSON-LD objects (flattened out of @graph), Open Graph and Twitter card tags. Rep
 JSON-LD blocks that failed to parse and the schema.org types missing a name."""
 from __future__ import annotations
 
-from ..actor import (AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, MIN_INTERVAL, REDACT, RENDER,
+import collections
+
+from ..actor import (AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, EVERY_ADDRESS, MIN_INTERVAL, REDACT, RENDER,
                      START_URLS, WAIT_FOR, Actor)
-
-MAX_OBJECTS_PER_PAGE = 100
-
-
-def flatten_jsonld(blocks) -> list:
-    """Top-level objects of every block, with @graph members lifted out."""
-    out = []
-
-    def walk(obj):
-        if len(out) >= MAX_OBJECTS_PER_PAGE:
-            return
-        if isinstance(obj, list):
-            for o in obj:
-                walk(o)
-        elif isinstance(obj, dict):
-            graph = obj.get("@graph")
-            if isinstance(graph, list):
-                walk(graph)
-                rest = {k: v for k, v in obj.items() if k not in ("@graph", "@context")}
-                if rest.get("@type"):
-                    out.append(rest)
-            else:
-                out.append({k: v for k, v in obj.items() if k != "@context"})
-
-    walk(blocks)
-    return out
-
-
-def _types(obj) -> list:
-    t = obj.get("@type")
-    return [x for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)]
+from ..schema import OBJ, STR, STRS, many, shape
+from ..schema_types import type_names
+from ._schema_org import MAX_OBJECTS_PER_PAGE, flatten_jsonld, top_level  # noqa: F401 - flatten_jsonld was made here
 
 
 class StructuredData(Actor):
@@ -51,6 +25,7 @@ class StructuredData(Actor):
             "maxDepth": {"type": "integer", "default": 2, "minimum": 0, "maximum": 20},
             "onlyWithData": {"type": "boolean", "default": False,
                              "description": "Skip pages that publish no structured data"},
+            "everyAddress": EVERY_ADDRESS,
             "minIntervalSecs": MIN_INTERVAL,
             "maxConcurrency": CONCURRENCY,
             "autoscaleConcurrency": AUTOSCALE,
@@ -61,34 +36,37 @@ class StructuredData(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "url finalUrl title jsonLd jsonLdTypes microdata openGraph twitter issues", url=STR, finalUrl=STR, title=STR,
+        jsonLd=many(OBJ), jsonLdTypes=STRS, microdata=many(OBJ), openGraph=OBJ, twitter=OBJ, issues=STRS)}
+
     def run(self, ctx):
         inp = ctx.input
-        summary = {"pages": 0, "withJsonLd": 0, "withMicrodata": 0, "jsonLdErrors": 0, "types": {}}
+        count = ctx.counts(pages=0, withJsonLd=0, withMicrodata=0, jsonLdErrors=0, types={})
 
         def on_page(res, req, doc):
             if doc is None:
-                if res.error or res.status >= 400:
-                    ctx.record_failure(req["url"], res.error or f"HTTP {res.status}")
+                if res.failure:
+                    ctx.record_failure(req["url"], res.failure)
                 return
-            objects = flatten_jsonld(doc.jsonld)
-            issues = []
+            every = top_level(doc.jsonld)
+            objects, issues = every[:MAX_OBJECTS_PER_PAGE], []
             for o in objects:
-                for t in _types(o):
-                    summary["types"][t] = summary["types"].get(t, 0) + 1
-                if _types(o) and not (o.get("name") or o.get("headline") or o.get("@id")):
-                    issues.append(f"{'/'.join(_types(o))}: no name, headline or @id")
+                if type_names(o) and not (o.get("name") or o.get("headline") or o.get("@id")):
+                    issues.append(f"{'/'.join(type_names(o))}: no name, headline or @id")
             if doc.jsonld_errors:
                 issues.append(f"{doc.jsonld_errors} JSON-LD block(s) are not valid JSON")
-            summary["pages"] += 1
-            summary["withJsonLd"] += bool(objects)
-            summary["withMicrodata"] += bool(doc.microdata)
-            summary["jsonLdErrors"] += doc.jsonld_errors
+            if len(every) > len(objects):
+                issues.append(f"{len(every) - len(objects)} more JSON-LD objects are left out")
+            count.add(pages=1, withJsonLd=bool(objects), withMicrodata=bool(doc.microdata), jsonLdErrors=doc.jsonld_errors,
+                      types=collections.Counter(t for o in objects for t in type_names(o)))
             if inp["onlyWithData"] and not (objects or doc.microdata or doc.og or doc.twitter):
                 return
             ctx.push_data({"url": req["url"], "finalUrl": res.final_url, "title": doc.title,
                            "jsonLd": objects, "jsonLdTypes": doc.jsonld_types, "microdata": doc.microdata,
                            "openGraph": doc.og, "twitter": doc.twitter, "issues": issues})
 
-        ctx.crawler().crawl(inp["startUrls"], on_page, max_pages=inp["maxPages"],
-                            max_depth=inp["maxDepth"])
-        ctx.set_value("OUTPUT", summary)
+        try:
+            ctx.crawler().crawl(inp["startUrls"], on_page, max_pages=inp["maxPages"], max_depth=inp["maxDepth"])
+        finally:
+            ctx.set_value("OUTPUT", count)

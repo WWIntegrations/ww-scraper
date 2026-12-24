@@ -1,0 +1,16 @@
+{
+  "name": "daily",
+  "actId": "website-content-crawler",
+  "input": {
+    "startUrls": [
+      "http://127.0.0.1:55694/"
+    ],
+    "minIntervalSecs": 0,
+    "maxPages": 3
+  },
+  "options": {
+    "timeoutSecs": 60.0
+  },
+  "createdAt": "2026-12-23T20:55:56.067Z",
+  "modifiedAt": "2026-12-23T20:55:56.067Z"
+}

@@ -1,0 +1,196 @@
+{
+ "date": "2026-12-23",
+ "stores": [
+  {
+   "store": "www.allbirds.com",
+   "minSignals1": {
+    "values": 24,
+    "right": 24,
+    "wrong": 0,
+    "missing": 0
+   },
+   "minSignals2": {
+    "values": 24,
+    "right": 17,
+    "wrong": 0,
+    "missing": 7
+   }
+  },
+  {
+   "store": "www.deathwishcoffee.com",
+   "minSignals1": {
+    "values": 24,
+    "right": 24,
+    "wrong": 0,
+    "missing": 0
+   },
+   "minSignals2": {
+    "values": 24,
+    "right": 24,
+    "wrong": 0,
+    "missing": 0
+   }
+  },
+  {
+   "store": "www.brooklinen.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 5
+   },
+   "skipped": "not learned: price: no place gives the example value on every example page; check the values, copied as shown"
+  },
+  {
+   "store": "kith.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 8
+   },
+   "minSignals1": {
+    "values": 8,
+    "right": 8,
+    "wrong": 0,
+    "missing": 0
+   },
+   "minSignals2": {
+    "values": 8,
+    "right": 8,
+    "wrong": 0,
+    "missing": 0
+   }
+  },
+  {
+   "store": "www.chubbiesshorts.com",
+   "skipped": "HTTP 404"
+  },
+  {
+   "store": "www.tentree.com",
+   "skipped": "HTTP 429"
+  },
+  {
+   "store": "www.beardbrand.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 8
+   },
+   "skipped": "only 2 of 10 product pages could be read"
+  },
+  {
+   "store": "www.ruggable.com",
+   "skipped": "HTTP 404"
+  },
+  {
+   "store": "colourpop.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 7
+   },
+   "skipped": "only 3 of 10 product pages could be read"
+  },
+  {
+   "store": "www.taylorstitch.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 8
+   },
+   "skipped": "only 2 of 10 product pages could be read"
+  },
+  {
+   "store": "www.hauslabs.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 7
+   },
+   "skipped": "only 3 of 10 product pages could be read"
+  },
+  {
+   "store": "www.pipsnacks.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 9
+   },
+   "skipped": "only 1 of 10 product pages could be read"
+  },
+  {
+   "store": "www.rothys.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 6
+   },
+   "minSignals1": {
+    "values": 12,
+    "right": 12,
+    "wrong": 0,
+    "missing": 0
+   },
+   "minSignals2": {
+    "values": 12,
+    "right": 6,
+    "wrong": 0,
+    "missing": 6
+   }
+  },
+  {
+   "store": "bombas.com",
+   "skipped": "HTTP 429"
+  },
+  {
+   "store": "ridge.com",
+   "skipped": "HTTP 403"
+  },
+  {
+   "store": "goodr.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 8
+   },
+   "skipped": "only 2 of 10 product pages could be read"
+  },
+  {
+   "store": "magicspoon.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 2
+   },
+   "minSignals1": {
+    "values": 20,
+    "right": 19,
+    "wrong": 0,
+    "missing": 1
+   },
+   "minSignals2": {
+    "values": 20,
+    "right": 6,
+    "wrong": 0,
+    "missing": 14
+   }
+  },
+  {
+   "store": "www.tecovas.com",
+   "skipped": "HTTP 404"
+  },
+  {
+   "store": "www.manduka.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 6
+   },
+   "skipped": "only 4 of 10 product pages could be read"
+  },
+  {
+   "store": "www.huel.com",
+   "skipped": "only 4 of 4 product pages could be read"
+  },
+  {
+   "store": "tattly.com",
+   "skipped": "only 0 of 0 product pages could be read"
+  },
+  {
+   "store": "www.cuyana.com",
+   "unread": {
+    "HTTP 429 (content-type: application/json)": 9
+   },
+   "skipped": "only 1 of 10 product pages could be read"
+  }
+ ],
+ "minSignals1": {
+  "values": 88,
+  "right": 87,
+  "wrong": 0,
+  "missing": 1
+ },
+ "minSignals2": {
+  "values": 88,
+  "right": 61,
+  "wrong": 0,
+  "missing": 27
+ }
+}

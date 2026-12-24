@@ -55,8 +55,8 @@ def test_structured_data(site, storage):
 
 
 def test_flatten_jsonld_is_bounded():
-    nested = [{"@graph": [{"@type": "A", "name": "a"}] * 500}]
-    assert len(flatten_jsonld(nested)) == 100
+    nested = [{"@graph": [{"@type": "A", "name": "a"}] * 5000}]
+    assert len(flatten_jsonld(nested)) == 2000
     assert flatten_jsonld("text") == []
 
 

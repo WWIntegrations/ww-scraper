@@ -14,14 +14,17 @@ With redactPii off, everything found is returned; that is the operator's legal d
 from __future__ import annotations
 
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 from ..actor import BROWSER_ACTIONS, MIN_INTERVAL, REDACT, RENDER, START_URLS, WAIT_FOR, Actor
-from ..compliance import _EMAIL_RE, _PHONE_RE, _phone_sub, redact_obj
-from ..schema import STR_OR_NULL
+from ..address import split
+from ..pii import _EMAIL_RE, find_addresses, find_phones, redact_obj
+from ..schema import BOOL, INT, OBJ, STR, STR_OR_NULL, STRS, many, shape
 from ..schema_types import is_organization_type
 from ..storage import MemoryRequestQueue
-from .structured_data import flatten_jsonld
+from ._api import plain
+from ._schema_org import things
+from .product_catalog import _name, _text
 
 ROLE_LOCALS = {
     "info", "kontakt", "contact", "office", "biuro", "hello", "hi", "hej", "czesc", "sales", "sprzedaz",
@@ -54,10 +57,7 @@ def is_role_address(addr: str) -> bool:
 
 
 def social_profile(url: str):
-    try:
-        p = urlsplit(url)
-    except ValueError:
-        return None
+    p = split(url)
     host = (p.hostname or "").lower().removeprefix("www.").removeprefix("m.").removeprefix("pl.")
     net = SOCIAL.get(host)
     if not net or len(p.path.strip("/")) == 0 or p.path.lower().startswith(SKIP_SOCIAL_PATHS):
@@ -73,19 +73,12 @@ def _clean_phone(raw: str) -> str:
 
 class ContactDetails(Actor):
     name = "contact-details"
-    version = "1.1.0"
     dataset_schema = {
-        "fields": {"type": "object", "required": ["startUrl", "emails", "phones", "socialProfiles", "pagesRead"],
-                   "properties": {
-                       "startUrl": {"type": "string"}, "organization": STR_OR_NULL, "legalName": STR_OR_NULL,
-                       "vatId": STR_OR_NULL, "address": STR_OR_NULL,
-                       "emails": {"type": "array", "items": {"type": "object", "required": ["address", "role"],
-                                                              "properties": {"address": {"type": "string"},
-                                                                             "role": {"type": "boolean"}}}},
-                       "phones": {"type": "array", "items": {"type": "object", "required": ["number"]}},
-                       "socialProfiles": {"type": "object"}, "pagesRead": {"type": "array", "items": {"type": "string"}},
-                       "maskedPersonalEmails": {"type": "integer", "minimum": 0},
-                       "maskedTextPhones": {"type": "integer", "minimum": 0}}},
+        "fields": shape("startUrl emails phones socialProfiles pagesRead",
+                        startUrl=STR, organization=STR_OR_NULL, legalName=STR_OR_NULL, vatId=STR_OR_NULL, address=STR_OR_NULL,
+                        emails=many(shape("address foundOn role", address=STR, foundOn=STR_OR_NULL, role=BOOL)),
+                        phones=many(shape("number foundOn", number=STR, foundOn=STR_OR_NULL)),
+                        socialProfiles=OBJ, pagesRead=STRS, maskedPersonalEmails=INT, maskedTextPhones=INT),
         "views": {"overview": {"title": "Overview", "flatten": True,
                                "fields": ["startUrl", "organization", "vatId", "address", "socialProfiles.linkedin",
                                           "socialProfiles.facebook", "socialProfiles.instagram"]}},
@@ -125,8 +118,8 @@ class ContactDetails(Actor):
 
         def on_page(res, req, doc):
             if doc is None:
-                if res.error or (res.status and res.status >= 400):
-                    ctx.record_failure(req["url"], res.error or f"HTTP {res.status}")
+                if res.failure:
+                    ctx.record_failure(req["url"], res.failure)
                 return
             url = res.final_url or req["url"]
             sources.add(url)
@@ -139,35 +132,31 @@ class ContactDetails(Actor):
                 elif scheme.lower() == "tel" and (p := _clean_phone(target)):
                     phones.setdefault(p, url)
             text = (doc.markdown or "") + "\n" + (doc.contact_text or "")
-            for m in _EMAIL_RE.finditer(text):
-                add_email(m.group(0), url)
-            for m in _PHONE_RE.finditer(text):
-                if _phone_sub(m) != m.group(0) and (p := _clean_phone(m.group(0))):
+            for start, end in find_addresses(text):
+                add_email(text[start:end], url)
+            for start, end in find_phones(text):
+                if p := _clean_phone(text[start:end]):
                     text_phones.add(p)
             for link in doc.links:
                 sp = social_profile(link["url"])
                 if sp:
                     social.setdefault(sp[0], sp[1])
-            for obj in flatten_jsonld(doc.jsonld):
-                types = obj.get("@type")
-                types = types if isinstance(types, list) else [types]
-                if not any(is_organization_type(t) for t in types):
-                    continue
-                org["name"] = org["name"] or (obj.get("name") if isinstance(obj.get("name"), str) else None)
-                org["legalName"] = org["legalName"] or obj.get("legalName")
-                org["vatId"] = org["vatId"] or obj.get("vatID") or obj.get("taxID")
+            for obj in things(doc.jsonld, lambda names: any(map(is_organization_type, names))).own:
+                org["name"] = org["name"] or _text(obj.get("name"))
+                org["legalName"] = org["legalName"] or _text(obj.get("legalName"))
+                org["vatId"] = org["vatId"] or _text(obj.get("vatID")) or _text(obj.get("taxID"))
                 tel = obj.get("telephone")
                 for t in (tel if isinstance(tel, list) else [tel]):
-                    if isinstance(t, str) and (p := _clean_phone(t)):
+                    if p := _clean_phone(_text(t) or ""):
                         phones.setdefault(p, url)
                 mail = obj.get("email")
                 for e in (mail if isinstance(mail, list) else [mail]):
                     if isinstance(e, str):
                         add_email(e.removeprefix("mailto:"), url)
-                addr = obj.get("address")
-                if isinstance(addr, dict) and not org["address"]:
-                    org["address"] = ", ".join(str(addr[k]) for k in ("streetAddress", "postalCode", "addressLocality",
-                                                                       "addressCountry") if isinstance(addr.get(k), str))
+                addr = plain(obj.get("address"))
+                org["address"] = org["address"] or (", ".join(filter(None, (_name(addr.get(k)) for k in (
+                    "streetAddress", "postalCode", "addressLocality", "addressCountry")))) or None
+                    if isinstance(addr, dict) else _text(addr))
                 same = obj.get("sameAs")
                 for s in (same if isinstance(same, list) else [same]):
                     if isinstance(s, str) and (sp := social_profile(s)):
@@ -197,10 +186,8 @@ class ContactDetails(Actor):
     def run(self, ctx):
         strict = ctx.redact
         ctx.redact = False                 # this actor applies its own, field-aware policy above
-        summary = {"sites": 0, "withEmail": 0, "withPhone": 0, "withSocial": 0}
         try:
-            for start in ctx.input["startUrls"]:
-                ctx.check_abort()
+            for start in ctx.pending(ctx.input["startUrls"]):
                 ctx.redact = strict
                 rec = self.site(ctx, start)
                 ctx.redact = False
@@ -208,10 +195,9 @@ class ContactDetails(Actor):
                     for k in ("organization", "legalName", "address"):
                         rec[k] = redact_obj(rec[k], k)
                 ctx.push_data(rec)
-                summary["sites"] += 1
-                summary["withEmail"] += bool(rec["emails"])
-                summary["withPhone"] += bool(rec["phones"])
-                summary["withSocial"] += bool(rec["socialProfiles"])
         finally:
             ctx.redact = strict
-        ctx.set_value("OUTPUT", summary)
+            found = [(rec["emails"], rec["phones"], rec["socialProfiles"]) for rec in ctx.dataset.iter_items()]
+            ctx.set_value("OUTPUT", {"sites": len(found), "withEmail": sum(bool(e) for e, _, _ in found),
+                                     "withPhone": sum(bool(p) for _, p, _ in found),
+                                     "withSocial": sum(bool(s) for _, _, s in found)})

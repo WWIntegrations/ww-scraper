@@ -9,7 +9,7 @@ right-hand column lists only what such platforms publicly offer as their core se
 | Where it runs | your machine, one `pip install` | their cloud, an account |
 | Cost | none; MIT license | subscription or usage |
 | Data location | a directory you own | their storage, then export |
-| Export formats | JSON, JSONL, CSV, XLSX, XML, HTML, with field selection; formulas neutralised in CSV and never evaluated in XLSX | JSON, JSONL, CSV, XLSX, XML, RSS, HTML |
+| Export formats | JSON, JSONL, CSV, XLSX, XML, HTML, RSS and chunks for RAG, with field selection; formulas neutralised in CSV and never evaluated in XLSX | JSON, JSONL, CSV, XLSX, XML, RSS, HTML |
 | Datasets, key-value stores, request queues, runs | yes, same layout and names | yes |
 | HTTP API | local only, loopback, token required | public, per account |
 | Web console | local: start runs from a schema form, live counters and log, items, downloads; strict CSP | hosted console |
@@ -24,7 +24,9 @@ right-hand column lists only what such platforms publicly offer as their core se
 | Proxies, IP rotation, CAPTCHA solving, anti-bot evasion | **no, by design** | offered as products |
 | Private-network safety (SSRF) | every hop and every browser connection validated | not applicable to a cloud runner |
 | Personal data | e-mail and phone numbers masked by default | the operator's choice |
-| Ready scrapers | twenty-one built-in actors, including jobs (three ATS APIs plus any careers page), places (OpenStreetMap), product catalogs and contact details, each built on official endpoints or published structured data | thousands, many maintained by third parties |
+| Showing later what a page said | on request: the pages as served in a WARC file, hashed with the results; the run can be done again from them without the network ([archive.md](archive.md)) | depends on the scraper you run |
+| AI agents | an MCP server on this machine: one page in parts, quotes checked against it, runs with limits, no port ([mcp.md](mcp.md)) | depends on the platform |
+| Ready scrapers | twenty-four built-in actors, including jobs (three ATS APIs plus any careers page), places (OpenStreetMap), product catalogs and contact details, each built on official endpoints or published structured data | more than 140,000 in the store of one of them, most of them by third parties ([what they are used for](#what-people-use-ready-scrapers-for)) |
 | Scale | one machine | many machines |
 
 ## Measured, not claimed
@@ -59,7 +61,7 @@ the platform's default settings at two memory sizes.
 | Cost of the run | none | $0.039 | $0.029 |
 
 Content on the 73 URLs both saved: product pages match (583 against 597 words, 8.95 against
-8.95 prices per page). Listing pages exposed a defect in ww-scraper, fixed in this release:
+8.95 prices per page). Listing pages exposed a defect in ww-scraper, fixed in 0.10.0:
 each book on a listing is its own `<article>`, and the extractor kept only the first one
 (1.0 price per listing page against 10.75). With the fix, ww-scraper keeps the list the items
 share: 10.89 prices per listing page against 10.75. The hosted crawler kept the page title and
@@ -92,16 +94,27 @@ above therefore set `"includeGlobs": ["https://quotes.toscrape.com/js/**"]` and
 `"maxDepth": 20`. Run with its own defaults, ww-scraper spent its 50-page budget across the
 whole site and reached only 3 of the 11 script-built pages.
 
-This run also exposed a defect, fixed in this release: in one of seven runs the start page came
+This run also exposed a defect, fixed in 0.10.0: in one of seven runs the start page came
 back from Chrome with no quotes, because the browser's time budget ran out before the page's
-script ran. A page that looks script-built and gains no text from rendering is now rendered
-again with three times the wait. If it is still empty, it is counted in `stats.renderEmpty`
+script ran. A page that looks script-built and gains no text from rendering now gets three
+times the wait once more. If it is still empty, it is counted in `stats.renderEmpty`
 with a warning, instead of passing as a page with no content.
 
 What this does and does not show: on small, permissive sites, plain or script-built, one
 laptop matches or beats the hosted crawler's speed with a fraction of its memory, stops at
 the page limit, and costs nothing per run. It says nothing about many machines or sites that
 need proxies, which ww-scraper does not attempt.
+
+## What people use ready scrapers for
+
+The store of one such platform publishes how many people used each of its scrapers in the last 30 days. The hundred at its top,
+counted by what they are for (2026-12-24), give 20 uses. A ready actor here covers five of them, 22% of those users: the text of
+pages for language models, businesses on a map (OpenStreetMap, so without ratings and reviews), job offers (from the companies'
+own boards, not from LinkedIn or Indeed), contact details of websites, and a kit for scrapers of your own.
+
+For the other fifteen ww-scraper has nothing ready: Instagram, LinkedIn, TikTok, Facebook, YouTube, X, Reddit and Threads, the
+results of Google's search, advertising libraries, customer reviews, Amazon, classified ads and auctions, real estate, hotels. A
+page of theirs that robots.txt allows can be read like any other. It gets around no login, no block and no ban.
 
 ## When ww-scraper is the better tool
 
