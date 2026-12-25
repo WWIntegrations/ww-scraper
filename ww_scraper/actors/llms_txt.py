@@ -1,6 +1,6 @@
 """llms-txt: check /llms.txt and /llms-full.txt per origin against the llmstxt.org format,
 or (mode=generate) crawl the site and draft an llms.txt, saved in the run's key-value
-store under 'llms.txt'.
+store under 'llms.txt', or 'llms-<host>.txt' when there are several sites.
 
 Format (llmstxt.org): an H1 with the project name (required), an optional blockquote
 summary, optional free text, then H2 sections holding Markdown link lists
@@ -8,15 +8,23 @@ summary, optional free text, then H2 sections holding Markdown link lists
 """
 from __future__ import annotations
 
+import collections
 import re
-from urllib.parse import urlparse
 
-from ..actor import MIN_INTERVAL, REDACT, START_URLS, Actor
+from ..actor import EVERY_ADDRESS, MIN_INTERVAL, REDACT, START_URLS, Actor
+from ..address import is_web, split
 from ..compliance import origin_of
+from ..schema import BOOL, BOOL_OR_NULL, INT, STR, many, one_of, shape
 from ..storage import MemoryRequestQueue
 
 TEXT_TYPES = ("text/plain", "text/markdown", "text/x-markdown")
-_LINK = re.compile(r"^[-*+]\s+\[([^\]]+)\]\(([^)\s]+)\)(?::\s*(.*))?$")
+CHECKED = shape(
+    "title summary sections linkCount issues valid", title=STR, summary=STR, linkCount=INT, valid=BOOL,
+    sections=many(shape("name links optional", name=STR, optional=BOOL,
+                        links=many(shape("name url notes", name=STR, url=STR, notes=STR)))),
+    issues=many(shape("severity message", severity=one_of("error", "warning", "info"), message=STR)))
+_ADDRESS = r"(?:[^()\s]|\([^()\s]*\))+"         # Markdown takes brackets in an address when they are in pairs
+_LINK = re.compile(rf"^[-*+]\s+\[([^\]]+)\]\(({_ADDRESS})\)(?::\s*(.*))?$")
 
 
 def validate_llms_txt(text: str) -> dict:
@@ -71,7 +79,7 @@ def validate_llms_txt(text: str) -> dict:
                 add("warning", f"list item is not a link entry: {s[:80]}")
                 continue
             name, url, notes = m.group(1), m.group(2), (m.group(3) or "").strip()
-            if urlparse(url).scheme not in ("http", "https") and not url.startswith("/"):
+            if not is_web(url) and not url.startswith("/"):
                 add("warning", f"link URL is not absolute http(s): {url[:80]}")
             current["links"].append({"name": name, "url": url, "notes": notes})
     for sec in out["sections"]:
@@ -89,7 +97,7 @@ def build_llms_txt(site_title: str, summary: str, pages: list) -> str:
     path segment."""
     groups: dict = {}
     for p in pages:
-        seg = urlparse(p["url"]).path.strip("/").split("/")[0]
+        seg = split(p["url"]).path.strip("/").split("/")[0]
         groups.setdefault(seg, []).append(p)
     lines = [f"# {site_title or 'Site'}", ""]
     if summary:
@@ -98,12 +106,24 @@ def build_llms_txt(site_title: str, summary: str, pages: list) -> str:
         lines.append(f"## {seg.replace('-', ' ').title() if seg else 'Main'}")
         lines.append("")
         for p in groups[seg]:
-            entry = f"- [{(p['title'] or p['url']).replace(']', ')')}]({p['url']})"
+            url = p["url"]
+            if not re.fullmatch(_ADDRESS, url):
+                url = url.replace("(", "%28").replace(")", "%29")
+            entry = f"- [{(p['title'] or url).replace(']', ')')}]({url})"
             if p.get("description"):
                 entry += f": {p['description']}"
             lines.append(entry)
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _names(origins: list) -> dict:
+    """{origin: the record its draft is kept in}"""
+    if len(origins) == 1:
+        return {origins[0]: "llms.txt"}
+    hosts = collections.Counter(split(origin).hostname for origin in origins)
+    whole = [origin if hosts[split(origin).hostname] > 1 else split(origin).hostname for origin in origins]
+    return {origin: f"llms-{re.sub('[^A-Za-z0-9.]+', '-', name)}.txt" for origin, name in zip(origins, whole)}
 
 
 class LlmsTxt(Actor):
@@ -118,18 +138,26 @@ class LlmsTxt(Actor):
             "mode": {"type": "string", "enum": ["check", "generate"], "default": "check"},
             "maxPages": {"type": "integer", "default": 30, "minimum": 1, "maximum": 1000},
             "maxDepth": {"type": "integer", "default": 2, "minimum": 0, "maximum": 10},
+            "everyAddress": EVERY_ADDRESS,
             "minIntervalSecs": MIN_INTERVAL,
             "redactPii": REDACT,
         },
     }
+
+    dataset_schema = {"fields": shape(
+        "origin llmsTxt", origin=STR, mode=one_of("generate"), pages=INT, key=STR, check=CHECKED,
+        # what was found at /llms.txt; with mode=generate the text that was written
+        llmsTxt={"type": ["object", "string"], "required": ["url", "status", "present"], "properties": {
+            "url": STR, "status": INT, "contentType": STR, "present": BOOL_OR_NULL, "empty": BOOL, "error": STR,
+            **CHECKED["properties"]}},
+        llmsFullTxt=shape("url status present bytes words", url=STR, status=INT, present=BOOL, bytes=INT, words=INT))}
 
     def run(self, ctx):
         crawler = ctx.crawler(max_bytes=10 * 1024 * 1024)
         origins = list(dict.fromkeys(origin_of(u) for u in ctx.input["startUrls"]))
         if ctx.input["mode"] == "generate":
             return self._generate(ctx, crawler, origins)
-        for origin in origins:
-            ctx.check_abort()
+        for origin in ctx.pending(origins):
             item = {"origin": origin}
             res = crawler.fetch(origin + "/llms.txt", accept_types=None)
             html_soft404 = res.content_type.startswith("text/html")
@@ -153,11 +181,14 @@ class LlmsTxt(Actor):
             ctx.push_data(item)
 
     def _generate(self, ctx, crawler, origins):
-        for origin in origins:
+        names = _names(origins)
+        for origin in ctx.pending(origins):
             pages, home = [], {}
 
             def on_page(res, req, doc):
-                if doc is None or doc.noindex:
+                if res.failure:
+                    ctx.record_failure(req["url"], res.failure)
+                if doc is None:
                     return
                 entry = {"url": res.final_url, "title": doc.title, "description": doc.description}
                 if req.get("depth", 0) == 0 and not home:
@@ -167,10 +198,12 @@ class LlmsTxt(Actor):
             starts = [u for u in ctx.input["startUrls"] if origin_of(u) == origin]
             crawler.crawl(starts, on_page, max_pages=ctx.input["maxPages"],
                           max_depth=ctx.input["maxDepth"], queue=MemoryRequestQueue())
+            if not pages:
+                ctx.log.warning(f"{origin}: no page to list, so there is no draft")
+                continue
             text = build_llms_txt(home.get("site") or home.get("title", ""),
                                   home.get("description", ""), pages)
             text = ctx.redact_text(text)
-            key = "llms.txt" if len(origins) == 1 else f"llms-{urlparse(origin).hostname}.txt"
-            ctx.set_value(key, text, "text/markdown; charset=utf-8")
+            ctx.set_value(names[origin], text, "text/markdown; charset=utf-8")
             ctx.push_data({"origin": origin, "mode": "generate", "pages": len(pages),
-                           "key": key, "llmsTxt": text, "check": validate_llms_txt(text)})
+                           "key": names[origin], "llmsTxt": text, "check": validate_llms_txt(text)})

@@ -1,14 +1,18 @@
 """media-collector: the v0.1 source collectors (Openverse, Wikimedia, Pexels, Met) as an
-actor. Official APIs only; each result is live-verified and carries its license."""
+actor. Official APIs only; each result is live-verified, where the robots.txt of its host allows
+the download, and carries its license."""
 from __future__ import annotations
 
 from ..actor import MIN_INTERVAL, REDACT, Actor
-from ..compliance import make_session
+from ..schema import INT, STR, STRS, shape
 from ..sources import SOURCES
+from ..sources.base import notes
 
 
 class MediaCollector(Actor):
     name = "media-collector"
+    replayable = False
+    usage_gate = False           # reads source APIs directly; every item carries its licence
     title = "Media Collector"
     description = "Search licensed media via official APIs; every item is live-verified."
     input_schema = {
@@ -25,27 +29,47 @@ class MediaCollector(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "source title page url license", source=STR, title=STR, page=STR, url=STR, thumbnail=STR, author=STR,
+        author_url=STR, license=STR, license_url=STR, tags=STRS, description=STR, width=INT, height=INT,
+        content_type=STR, verified_at=STR, attribution=STR)}
+
     def run(self, ctx):
+        unknown = [s for s in ctx.input["sources"] if s not in SOURCES]
+        if unknown:
+            raise ValueError(f"unknown sources: {', '.join(unknown)}")
+        report = {}
+        try:
+            self._collect(ctx, report)
+        finally:
+            ctx.set_value("OUTPUT", {"query": ctx.input["query"], "items": ctx.stats["items"], "sources": report})
+
+    def _collect(self, ctx, report):
         from .. import search  # late import: ww_scraper/__init__ imports the actor layer lazily
 
         inp = ctx.input
-        unknown = [s for s in inp["sources"] if s not in SOURCES]
-        if unknown:
-            raise ValueError(f"unknown sources: {', '.join(unknown)}")
-        session = make_session(max(1.0, inp["minIntervalSecs"]))
-        report = {}
-        items = search(inp["query"], sources=inp["sources"] or None, limit=inp["limit"],
-                       verify=inp["verify"], session=session, report=report)
-        for name, r in report.items():
-            if r.get("error"):
-                ctx.log.warning(f"{name}: failed: {r['error']}")
-            elif r.get("skipped"):
-                ctx.log.warning(f"{name}: skipped: {r['skipped']}")
-            elif r["found"] and not r["verified"]:
-                ctx.log.warning(f"{name}: {r['found']} found, none passed the live check")
-        ctx.set_value("OUTPUT", {"query": inp["query"], "items": len(items), "sources": report})
-        ran = {n: r for n, r in report.items() if not r.get("skipped")}
-        if not items and ran and all(r.get("error") for r in ran.values()):
-            raise RuntimeError("every source failed: " + "; ".join(f"{n}: {r['error']}" for n, r in ran.items()))
-        ctx.push_data([r.to_dict() for r in items])
+        items = search(inp["query"], sources=inp["sources"] or None, limit=inp["limit"], verify=inp["verify"],
+                       session=self._session(ctx), report=report, on_item=lambda item: ctx.push_data([item.to_dict()]))
+        for line in notes(report):
+            ctx.log.warning(line)
+        ran = [n for n, r in report.items() if not r.get("skipped")]
+        failed = [n for n in ran if report[n].get("error")]
+        if failed and failed == ran:
+            raise RuntimeError("every source failed: " + "; ".join(f"{n}: {report[n]['error']}" for n in failed))
+        if failed:
+            ctx.set_status_message(f"{len(failed)} of {len(ran)} sources failed: {', '.join(failed)}")
+        elif not items and (why := "; ".join(notes(report))):
+            ctx.set_status_message(f"nothing stored: {why}")
         ctx.log.info(f"{len(items)} item(s) collected")
+
+    @staticmethod
+    def _session(ctx):
+        """That of the run, for requests that do not go through its crawler."""
+        limiter = ctx.session.limiter
+        limiter.min_interval = max(0 if ctx.allow_loopback else 1.0, ctx.input["minIntervalSecs"])
+        limiter.before = ctx.check_abort                # a used-up budget ends the run before the next request
+
+        def answered(answer, **_):
+            ctx.stats["addresses"] += not (answer.is_redirect or answer.url.endswith("/robots.txt"))
+        ctx.session.hooks["response"].append(answered)
+        return ctx.session

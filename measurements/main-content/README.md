@@ -16,7 +16,7 @@ pages with comments off.
 Recall is the share of the article's words in the output, precision the share of output words
 that belong to the article, noise the boilerplate words per page.
 
-| Layout | 0.10.0 precision | 0.10.0 noise | now precision | now noise | trafilatura 2.4.0 precision | trafilatura noise |
+| Layout | 0.10.0 precision | 0.10.0 noise | 1.0.0 precision | 1.0.0 noise | trafilatura 2.4.0 precision | trafilatura noise |
 |---|---|---|---|---|---|---|
 | semantic (`main`, `article`, `aside`) | 100% | 0 | 100% | 0 | 100% | 0 |
 | div layout, no semantic tags | 92.0% | 47.9 | 100% | 0 | 100% | 0 |
@@ -31,6 +31,7 @@ that belong to the article, noise the boilerplate words per page.
 
 Recall stays 100% in every layout (trafilatura 99.8%). Seeds 1, 7 and 99 with 100 pages per
 layout give the same totals: 99.9% precision, 0.3 noise words per page (0.10.0: 91.5%, 48.9).
+2.0.0 chooses the content by new rules: 100% precision, 100% recall and no noise with all four seeds (2026-12-24).
 Extraction got no slower: 0.87 ms per page against 1.03 ms on the same 225 pages (median of five
 passes, Apple M2), because less is rendered.
 
@@ -41,8 +42,7 @@ came through whole; with `<main>`, everything inside it stayed, comments and sid
 ## What it does not say
 
 The layouts are ones the generator knows, and the rules were written for the same patterns,
-so the totals show that those patterns are handled, not how often real sites use them. On a
-page whose sidebar carries no telling name, role or link-list shape (a `div.col-4` with
-paragraphs of text), the sidebar still comes through. A block named like furniture is kept
-when it holds the page's `h1` or more than half of the content's text, so a comment thread
-longer than the article stays in.
+so the totals show that those patterns are handled, not how often real sites use them. How the
+same code does on 2,189 real pages is in [`bench/content`](../../bench/content/README.md): much
+less well. On a page whose sidebar carries no telling name, role or link-list shape (a
+`div.col-4` with paragraphs of text), the sidebar still comes through.

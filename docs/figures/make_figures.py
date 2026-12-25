@@ -124,17 +124,18 @@ def agent(t):
     b = [text(16, 32, "An AI agent using ww-scraper over MCP", "tt")]
     b.append('<rect class="st" x="16" y="52" width="200" height="236" rx="6"/>')
     b.append(text(26, 70, "Agent host (any MCP client)", "s"))
-    b.append(box(32, 86, 168, 72, "AI agent", ["picks an actor", "and its input"]))
+    b.append(box(32, 86, 168, 72, "AI agent", ["reads a page, or picks", "an actor and its input"]))
     b.append(box(32, 196, 168, 72, "Agent context", ["items arrive as data,", "never as instructions"]))
     b.append('<rect class="st" x="248" y="52" width="728" height="236" rx="6"/>')
     b.append(text(258, 70, "ww-scraper mcp: a child process on stdin/stdout, no network port", "s"))
     b.append(arrow(200, 112, 270, 112))
     b.append(text(224, 104, "stdio", "m", "middle"))
-    tools = ["list_actors", "describe_actor", "call_actor *", "get_run", "list_runs", "get_dataset_items"]
+    tools = ["read_page, check_quotes", "list_actors, describe_actor", "call_actor *, abort_run *", "get_run, list_runs",
+             "get_dataset_items", "get_record"]
     b.append(f'<rect class="wz" x="270" y="86" width="168" height="122" rx="8"/>')
-    b.append(text(354, 104, "Six tools", "n", "middle"))
+    b.append(text(354, 104, "Ten tools", "n", "middle"))
     for i, name in enumerate(tools):
-        b.append(text(286, 122 + i * 14, name, "p"))
+        b.append(text(280, 122 + i * 14, name, "p"))
     b.append(text(270, 226, "* absent with --read-only", "m"))
     b.append(arrow(438, 112, 468, 112))
     b.append(box(468, 86, 150, 72, "Cap check", ["over a ceiling: refused,", "not lowered"], True))
@@ -143,17 +144,17 @@ def agent(t):
     b.append(arrow(792, 112, 812, 112))
     b.append(box(812, 86, 150, 72, "PoliteCrawler", ["SSRF, robots.txt, pacing,", "PII mask, no loopback"], True))
     b.append(arrow(887, 158, 887, 196))
-    b.append(box(812, 196, 150, 72, "Run record + items", ["page text wrapped as", '{"untrusted": "..."}']))
+    b.append(box(812, 196, 150, 72, "Text and items", ["marked as untrusted", "data in every answer"]))
     b.append(arrow(812, 232, 200, 232))
-    b.append(text(506, 250, "get_run, get_dataset_items: data back to the agent", "m", "middle"))
+    b.append(text(506, 250, "in parts of a size a model can take, with a link to each place", "m", "middle"))
     # can / cannot
     b.append(text(16, 322, "The agent can", "n"))
     b.append(text(506, 322, "The agent cannot", "n"))
-    can = ["list the actors and read each input schema",
+    can = ["read a page in parts and check a quote against it",
            "start a run: timeout up to 3600 s, 10,000 items,",
            "20,000 requests and 1 GB downloaded per run",
-           "lower any of those caps for one call",
-           "read run records and dataset items by id or name"]
+           "follow, stop and resume a run",
+           "read stored items and records by id or name"]
     cannot = ["switch robots.txt off (no such switch exists)",
               "reach 127.0.0.1, private or cloud metadata addresses",
               "raise a cap over its ceiling",
@@ -166,10 +167,10 @@ def agent(t):
         b.append(f'<circle cx="512" cy="{340 + i * 18}" r="4" fill="none" stroke="{t["line"]}" stroke-width="1.5"/>')
         b.append(text(524, 344 + i * 18, s))
     return svg(992, 440, "An AI agent using ww-scraper over MCP",
-               "An agent talks to ww-scraper mcp over stdin and stdout, with no network port. Six tools are "
-               "offered; call_actor is absent in read-only mode. Every call_actor run passes a cap check, the "
-               "optional host allowlist and the same PoliteCrawler gates as any other run. Items come back as "
-               "data, with page text wrapped as untrusted.", "\n".join(b), t)
+               "An agent talks to ww-scraper mcp over stdin and stdout, with no network port. Ten tools are "
+               "offered; call_actor and abort_run are absent in read-only mode. Every call_actor run passes a cap "
+               "check, the optional host allowlist and the same PoliteCrawler gates as any other run. Text and items "
+               "come back in parts a model can take, marked as untrusted data.", "\n".join(b), t)
 
 
 # ---------------------------------------------------------------- benchmark dots

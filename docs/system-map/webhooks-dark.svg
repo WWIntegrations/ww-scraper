@@ -11,7 +11,7 @@
 <path class="gr" d="M744 102V202"/>
 <g data-id="run" data-typ="usluga"><rect class="wz" x="40" y="116" width="168" height="72" rx="8"/>
 <text class="n" x="124" y="144" text-anchor="middle">Finished run</text>
-<text class="p" x="124" y="178" text-anchor="middle">SUCCEEDED, FAILED, ABORTED</text></g>
+<text class="p" x="124" y="178" text-anchor="middle">one of 4 final statuses</text></g>
 <g data-id="allow" data-typ="bramka"><rect class="wz bram" x="288" y="116" width="168" height="72" rx="8"/>
 <text class="n" x="372" y="144" text-anchor="middle">Host allowlist</text>
 <text class="p" x="372" y="178" text-anchor="middle">HTTPS, no redirects</text></g>

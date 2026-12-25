@@ -1,0 +1,7 @@
+{"type": "warcinfo", "url": "", "offset": 0, "length": 374, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:3ee08207-3977-43fd-815c-6afe492cc14d>"}
+{"type": "metadata", "url": "http://127.0.0.1:55694/robots.txt", "offset": 374, "length": 322, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:67b6f896-0fc2-442a-a58b-1b84dc2e4c6d>", "what": "robots"}
+{"type": "response", "url": "http://127.0.0.1:55694/", "offset": 696, "length": 495, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:acdf0633-70fa-4e9a-85a8-17603c3d5e64>", "method": "GET", "status": 200, "kept": true, "note": ""}
+{"type": "response", "url": "http://127.0.0.1:55694/one", "offset": 1191, "length": 454, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:cd1b8447-ebd0-44aa-9575-9cf4bd1d6ed3>", "method": "GET", "status": 200, "kept": true, "note": ""}
+{"type": "response", "url": "http://127.0.0.1:55694/two?b=2&a=1", "offset": 1645, "length": 463, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:ceef1369-f546-4e9c-b3f5-59336e0df40d>", "method": "GET", "status": 200, "kept": true, "note": ""}
+{"type": "response", "url": "http://127.0.0.1:55694/three", "offset": 2108, "length": 453, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:bda9955a-f277-4a8d-9034-6bb51d7ea11e>", "method": "GET", "status": 200, "kept": true, "note": ""}
+{"type": "response", "url": "http://127.0.0.1:55694/gone", "offset": 2561, "length": 383, "date": "2026-12-23T20:55:53Z", "id": "<urn:uuid:8bc46ebb-ea7c-4510-b907-62fd0fbf2ce4>", "method": "GET", "status": 404, "kept": true, "note": ""}

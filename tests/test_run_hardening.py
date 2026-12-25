@@ -124,9 +124,10 @@ def test_secret_is_masked_in_status_message_failures_and_record(storage, monkeyp
     assert failures and _no_secret(failures) and "[secret]" in failures[0]["reason"]
     assert _no_secret(storage.run_path(rec["id"]).read_text())
     assert _no_secret(storage.log_path(rec["id"]).read_text())
-    # the MCP summary and a webhook payload are built from this record
-    from ww_scraper.mcp import _summary
-    assert _no_secret(_summary(storage.load_run(rec["id"])))
+    # the answer of the MCP server and a webhook payload are built from this record
+    from ww_scraper.mcp import MCPServer
+    got = MCPServer(storage).call_tool("get_run", {"runId": rec["id"]})
+    assert got["status"] == "FAILED" and got["problems"] and _no_secret(got) and "[secret]" in str(got)
 
 
 def test_set_status_message_masks_the_secret(storage):
@@ -173,7 +174,7 @@ def test_called_runs_inherit_what_is_left_of_the_budget(storage, monkeypatch):
     Spender.seen = []
     rec = run_actor(Caller.name, {}, storage, options={"maxRequests": 10, "maxBytes": 10_000, "maxItems": 20})
     assert [o["maxRequests"] for o in Spender.seen] == [10, 3, 2]
-    assert [o["maxItems"] for o in Spender.seen] == [20, 20, 20]
+    assert [o.get("maxItems") for o in Spender.seen] == [None, None, 500]      # how much it needs, the caller knows
     assert Spender.seen[0]["maxBytes"] == 10_000 and Spender.seen[2]["maxBytes"] == 10_000 - 200
     assert rec["stats"]["calledRequests"] == 12 and rec["stats"]["calledBytes"] == 300
     assert rec["status"] == "SUCCEEDED" and rec["statusMessage"] == "stopped at maxRequests=10"
@@ -190,6 +191,10 @@ def test_secret_forms_and_credential_urls_are_masked():
     assert scrub_url("https://user:pw@api.example.org/v1?api_key=abc&page=2#top") == \
         "https://api.example.org/v1?api_key=[secret]&page=2#top"
     assert scrub_url("https://example.org/list?page=2&sort=a") == "https://example.org/list?page=2&sort=a"
+    assert scrub_url("https://example.org/cb#access_token=t0k&x=1") == "https://example.org/cb#access_token=[secret]&x=1"
+    assert (mask_secrets("redirect to /cb?x=1&token=t0k, then ?key=t0k", [])
+            == "redirect to /cb?x=1&token=[secret] then ?key=[secret]")
+    assert mask_secrets("a = b, key=value, #section", []) == "a = b, key=value, #section"
     text = mask_secrets("GET https://a:b@x.example.org/p?Token=t0k&x=1 failed: 401", [])
     assert "a:b@" not in text and "t0k" not in text and "x=1" in text
 

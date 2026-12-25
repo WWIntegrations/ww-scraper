@@ -5,11 +5,10 @@ spacing, the SSRF guard on every hop and a byte limit all apply exactly as for p
 """
 from __future__ import annotations
 
-import json
 import re
-import time
-from html import unescape
-from html.parser import HTMLParser
+
+from .. import jsontext
+from ..markup import Markup, unescape
 
 JSON_TYPES = ("application/json", "application/vnd.api+json", "text/json", "application/ld+json")
 MAX_JSON_BYTES = 16 * 1024 * 1024
@@ -45,7 +44,8 @@ def fetch_body(crawler, url: str, accept_types=JSON_TYPES, max_bytes: int = MAX_
                                     and any(t in err for t in TRANSIENT))
         if not reason or not transient or attempt == retries:
             break
-        time.sleep(pause * (attempt + 1))
+        if pause:
+            crawler._sleep(pause * (attempt + 1))
     if res is None:
         return None, reason
     if res.blocked or res.error:
@@ -61,7 +61,7 @@ def get_json(crawler, url: str, max_bytes: int = MAX_JSON_BYTES, retries: int = 
     if err:
         return None, err
     try:
-        return json.loads(body.decode("utf-8", "replace")), None
+        return jsontext.loads(body.decode("utf-8", "replace")), None
     except (ValueError, RecursionError):
         return None, "response is not valid JSON"
 
@@ -76,33 +76,30 @@ def embedded_json(html: str, marker: str):
     while i < len(html) and html[i] in " \t\r\n=":
         i += 1
     try:
-        value, _ = json.JSONDecoder().raw_decode(html, i)
+        return jsontext.loads_at(html, i)
     except (ValueError, RecursionError):
         return None
-    return value
 
 
-class _Text(HTMLParser):
+class _Text(Markup):
     BLOCK = {"p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section"}
 
     def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts, self.skip = [], 0
+        self.parts = []
 
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self.skip += 1
-        elif tag in self.BLOCK:
+    def start(self, tag, attrs, ends):
+        if tag in self.BLOCK:
             self.parts.append("\n")
 
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self.skip:
-            self.skip -= 1
-        elif tag in self.BLOCK:
+    def end(self, tag):
+        if tag in self.BLOCK:
             self.parts.append("\n")
 
-    def handle_data(self, data):
-        if not self.skip:
+    def text(self, data):
+        self.parts.append(data)
+
+    def raw_text(self, tag, data):
+        if tag not in ("script", "style"):
             self.parts.append(data)
 
 
@@ -113,14 +110,37 @@ def html_to_text(html: str, limit: int = 20000) -> str:
     if "&lt;" in html and "<" not in html:
         html = unescape(html)              # Greenhouse sends HTML-escaped HTML
     p = _Text()
-    try:
-        p.feed(html)
-        p.close()
-    except Exception:  # noqa: BLE001 - malformed markup from a third party: fall back to raw text
-        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()[:limit]
+    p.parse(html)
     text = re.sub(r"[ \t\r\f\v]+", " ", "".join(p.parts))
     text = re.sub(r"\n\s*\n\s*(\n\s*)+", "\n\n", text)
     return "\n".join(line.strip() for line in text.split("\n")).strip()[:limit]
+
+
+def plain(value):
+    """The value itself. Data that pages publish wraps it in a list, or in {"@value": ...} beside a
+    language or a type; of several values the first one counts."""
+    for _ in range(8):
+        if isinstance(value, list):
+            value = value[0] if value else None
+        elif isinstance(value, dict) and "@value" in value:
+            value = value["@value"]
+        else:
+            return value
+    return None
+
+
+def only(value):
+    """Like plain(), for prices and the like: of several values that differ none counts."""
+    if isinstance(value, list) and any(v != value[0] for v in value):
+        return None
+    return plain(value)
+
+
+def dig(value, *keys):
+    """value[key][key]..., None as soon as one of them is not there."""
+    for key in keys:
+        value = value.get(key) if isinstance(value, dict) else None
+    return value
 
 
 def first(*values):

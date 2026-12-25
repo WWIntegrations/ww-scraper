@@ -95,6 +95,9 @@ def test_dataset_loader_by_id_and_by_name(storage):
     assert len(DatasetLoader("run-ds", storage).load()) == 1
     chunks = DatasetLoader("run-ds", storage, chunk_size=800, overlap=100).load()
     assert len(chunks) > 3 and all(isinstance(d.page_content, str) for d in chunks)
+    with pytest.raises(ValueError, match="dataset not found: run-dz"):
+        DatasetLoader("run-dz", storage).load()             # a typo was an empty dataset
+    assert main(["export", "run-dz", "--storage", str(storage.root)]) == 2
     named = DatasetLoader("docs", str(storage.root)).load()
     assert named[0].page_content == "# N\n\nnamed"
     assert isinstance(named[0], Document) or hasattr(named[0], "page_content")

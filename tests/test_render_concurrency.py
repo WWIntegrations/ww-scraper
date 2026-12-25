@@ -5,9 +5,10 @@ import time
 
 import pytest
 
+from ww_scraper import render
 from ww_scraper.actor import run_actor
 from ww_scraper.proxy import FilteringProxy
-from ww_scraper.render import RenderError, find_browser, render_dom
+from ww_scraper.render import RenderError, find_browser, render_page
 
 needs_browser = pytest.mark.skipif(find_browser() is None, reason="no Chrome or Chromium installed")
 
@@ -50,20 +51,22 @@ def test_proxy_forwards_plain_http_to_the_one_test_port(site):
 
 def test_render_refuses_non_http_urls():
     with pytest.raises(RenderError):
-        render_dom("file:///etc/passwd")
+        render_page("file:///etc/passwd")
     with pytest.raises(RenderError):
-        render_dom("chrome://version")
+        render_page("chrome://version")
 
 
 def test_render_reports_a_missing_browser(monkeypatch):
     monkeypatch.setenv("WW_SCRAPER_CHROME", "/nonexistent/chrome")
     with pytest.raises(RenderError, match="no Chrome"):
-        render_dom("https://example.org/")
+        render_page("https://example.org/")
 
 
 @needs_browser
-def test_rendered_page_has_script_content_and_the_browser_cannot_reach_private_addresses(site, storage):
+def test_rendered_page_has_script_content_and_the_browser_cannot_reach_private_addresses(site, storage, monkeypatch):
     inp = {"startUrls": [site.base + "/js"], "maxDepth": 0, "minIntervalSecs": 0}
+    shown, real = [], render.render_page
+    monkeypatch.setattr(render, "render_page", lambda *a, **k: shown.append(real(*a, **k)) or shown[-1])
     raw = run_actor("website-content-crawler", inp, storage, allow_loopback=True)
     (item,) = storage.dataset(raw["id"]).items()
     assert "Loading" in item["markdown"] and "written by a script" not in item["markdown"]
@@ -75,7 +78,7 @@ def test_rendered_page_has_script_content_and_the_browser_cannot_reach_private_a
     assert "Text written by a script." in item["markdown"]
     assert "PROBE REACHED" not in item["markdown"]
     assert rec["stats"]["rendered"] == 1 and rec["stats"]["renderFailed"] == 0
-    assert any(d["host"] == "169.254.169.254" for d in render_dom.last_denied)
+    assert any(d["host"] == "169.254.169.254" for d in shown[0].denied)
     assert all(a.startswith("ww-scraper/") for a in site.agents)      # the browser says who it is
 
 
@@ -107,14 +110,15 @@ def test_concurrent_requests_to_one_host_stay_spaced(site, crawler):
     crawler.min_interval = 0.15
     crawler._hosts_seen.clear()
     stamps = []
-    orig = crawler.session.send
+    wire = crawler.session.get_adapter(site.base)
+    orig = wire.send
 
-    def send(req, **kw):
+    def send(req, *args, **kw):
         if "robots.txt" not in req.url:
             stamps.append(time.monotonic())
-        return orig(req, **kw)
+        return orig(req, *args, **kw)
 
-    crawler.session.send = send
+    wire.send = send
     seen = []
     crawler.crawl([site.base + "/", site.base + "/about", site.base + "/blog/post-1"],
                   lambda res, req, doc: seen.append(req["url"]), max_depth=0, concurrency=3)
@@ -133,38 +137,13 @@ def test_abort_during_concurrent_crawl_reclaims_requests(site, storage):
     assert storage.queue(rec["id"]).pending_count >= 0
 
 
-def test_browser_output_is_capped_while_reading_and_slow_browsers_are_killed(tmp_path, monkeypatch):
-    from ww_scraper import render
-    flood = tmp_path / "flood"
-    flood.write_text("#!/bin/sh\nwhile :; do printf '%4096s' x; done\n")
-    flood.chmod(0o755)
-    t0 = time.monotonic()
-    with pytest.raises(RenderError, match="exceeds 100000 bytes"):
-        render._run_capped([str(flood)], timeout=30, max_bytes=100_000)
-    assert time.monotonic() - t0 < 10                    # stopped at the cap, not at the timeout
-    slow = tmp_path / "slow"
-    slow.write_text("#!/bin/sh\nexec sleep 30\n")
-    slow.chmod(0o755)
-    t0 = time.monotonic()
-    with pytest.raises(RenderError, match="did not finish"):
-        render._run_capped([str(slow)], timeout=1, max_bytes=100_000)
-    assert time.monotonic() - t0 < 10
-    assert render._run_capped(["/bin/sh", "-c", "printf ok"], 10, 100) == (b"ok", 0, "")
-
-
-def test_browser_flags_close_every_channel_that_skips_the_proxy(monkeypatch):
-    from ww_scraper import render
-    seen = {}
-
-    def fake(cmd, timeout, max_bytes):
-        seen["cmd"] = cmd
-        return b"<html><body>x</body></html>", 0, ""
-
-    monkeypatch.setattr(render, "_run_capped", fake)
-    monkeypatch.setattr(render, "find_browser", lambda: "/bin/echo")
-    render.render_dom("https://example.org/")
-    cmd = seen["cmd"]
+def test_browser_flags_close_every_channel_that_skips_the_proxy():
+    cmd = render._flags("/a/profile", 4711, "pl,en;q=0.5", ["--no-sandbox", "--disable-features=Mine,Other"])
     assert "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" in cmd
     assert "--force-webrtc-ip-handling-policy=disable_non_proxied_udp" in cmd
     assert "--disable-quic" in cmd and "--proxy-bypass-list=<-loopback>" in cmd
-    assert any(c.startswith("--proxy-server=http://127.0.0.1:") for c in cmd)
+    assert "--proxy-server=http://127.0.0.1:4711" in cmd and "--user-data-dir=/a/profile" in cmd
+    assert "--accept-lang=pl,en;q=0.5" in cmd and "--lang=pl" in cmd and "--no-sandbox" in cmd
+    # the browser knows this flag once: a second one would undo the first
+    (off,) = [flag for flag in cmd if flag.startswith("--disable-features=")]
+    assert {"HttpsUpgrades", "DnsOverHttps", "BackForwardCache", "Mine", "Other"} <= set(off.partition("=")[2].split(","))

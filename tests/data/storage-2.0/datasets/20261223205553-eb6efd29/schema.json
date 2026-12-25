@@ -1,0 +1,97 @@
+{
+  "fields": {
+    "type": "object",
+    "required": [
+      "url",
+      "finalUrl",
+      "status",
+      "contentType",
+      "title",
+      "markdown",
+      "chars",
+      "sha256",
+      "crawledAt"
+    ],
+    "properties": {
+      "url": {
+        "type": "string"
+      },
+      "finalUrl": {
+        "type": "string"
+      },
+      "status": {
+        "type": "integer"
+      },
+      "contentType": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "lang": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "canonical": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "markdown": {
+        "type": "string"
+      },
+      "chars": {
+        "type": "integer"
+      },
+      "sha256": {
+        "type": "string"
+      },
+      "hiddenText": {
+        "type": "string"
+      },
+      "hiddenBy": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "transparentChars": {
+        "type": "integer"
+      },
+      "invisibleCharacters": {
+        "type": "integer"
+      },
+      "noindex": {
+        "type": "boolean"
+      },
+      "rendered": {
+        "type": "boolean"
+      },
+      "usage": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "crawledAt": {
+        "type": "string"
+      }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "Overview",
+      "omit": [
+        "markdown",
+        "hiddenText",
+        "usage"
+      ]
+    }
+  }
+}

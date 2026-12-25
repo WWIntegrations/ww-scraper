@@ -1,5 +1,400 @@
 # Changelog
 
+## 2.0.0 (2026-12-25)
+
+An agent can read a page, quote it and be checked on the quote; and what the package promises to other programs is
+written down and tested. What changes for you: [`docs/upgrading.md`](docs/upgrading.md). The version published before it is
+1.1.0: 1.2.0, 1.3.0 and 1.4.0 below were steps on the way, had no release of their own and come with this one.
+
+### New
+
+- The MCP server is built anew. `read_page` gives an agent one page in parts, `check_quotes` says whether a sentence is
+  really on it, `abort_run` and `get_record` are new too. Answers have a size a model can take: long values are cut, and
+  the answer says where and how to get the rest. Before, one item over 200,000 characters came back as no items at all.
+- The MCP server speaks 2026-07-28 (no session; a run that lasts becomes a task; progress and cancelling)
+  and the four versions before it, at the same time. Its messages were checked against the official schemas, and the client of
+  the official Python SDK was used against it, with the handshake of the older versions and without one.
+- New command `ww-scraper read <url>`: the text of one page on stdout, or its outline, one section or the passages about
+  some words, and `--quote "..."` tells whether a text is really there. An address alone does the same.
+- `ww_scraper.reading` reads any stored page in parts: outline, one section, the passages that speak
+  of a question. Every part has its place in the text, the SHA-256 of that text and a link that opens
+  the page at the words. `check()` says whether a quote is really on the page, and shows the closest words when it is not;
+  a quote that stands only in text the page hides from its visitors is not on it, and the answer says so. A quote that
+  begins or ends inside a word or a number is none ("refundable" of "non-refundable", "You can" of "You can't"), and with one
+  that is only a part of a sentence comes the whole of it.
+- What the content of a page is gets decided anew, by how much there is to read in each part of it: a block called "comments"
+  or "widget" is furniture only while it does not hold the page itself. Measured on 2,008 real pages of seven kinds whose
+  content people have marked: F1 0.865 on the pages the rules were made with (1.1.0: 0.794) and 0.891 on 511 pages nobody had
+  looked at (1.1.0: 0.828; trafilatura 0.833, the best tool of that set 0.893). Pages of site builders, forums, listings and
+  shops gain most. All of it, and how to repeat it: [`bench/content`](bench/content/README.md).
+- The text of an article alone, without the headline, the byline, the date and the captions of pictures: in `articles` with
+  `includeText`, and in Python as `parse_html(..., article=True).article`. Its F1 is 0.955 on the 257 articles among those
+  511 pages. On the 181 news articles and blog posts of another public set it is 0.968; trafilatura 2.0.0 has 0.958 there and
+  the best tools 0.970. Some of these 181 were read while the rules were made.
+- Pages that a server sends in parts are read whole. React and Next.js send a loading message first and the text later, hidden
+  at the end of the page, with a line of script that puts it in its place; the parts are put there without running anything.
+  Of such a page 1.1.0 stored "Loading ...".
+- `wholePage` in `website-content-crawler` and `read-page`, `--whole-page` in `ww-scraper read` and `wholePage` in the MCP
+  tools `read_page` and `check_quotes` give the whole page instead, with its menus, comments and customer reviews.
+- `everyAddress` in every actor that follows links: the crawl reads also the addresses it would take for copies of a page it
+  has. The log names what it was that made them copies (`?sort=... changes nothing in a page`), also when a later page
+  shows the opposite. One thing a crawl cannot know without it: a value that does change the page, when three others that
+  changed nothing came before it.
+- New actor `read-page`: the text of the given pages, without following links. HTML becomes Markdown,
+  text files, JSON, XML and feeds stay as they are. Text a page hides from its visitors is kept apart in `hiddenText`
+  with the reason (`display: none`, off the screen, ...), and characters no reader sees are taken out. The page's own
+  tags are read for this, not its style sheets.
+- A run that was stopped, killed or cut off goes on as the same run (`--resume`): in the end it has the items and the
+  `OUTPUT` of a run that nobody stopped, none twice and none missing. The tests stop 21 actors at every single write to the
+  disk. Pages that failed for a reason that may pass are asked again, a pipeline and a lead list go on with the runs they had
+  started, and budgets, `maxItems`, statistics and failures count over all parts. A run that is stopped stores what it knows by
+  then, and when it goes on it takes back what more pages may change: `itemsForNow` in its record. Before, `sitemap`,
+  `contact-details` and others stored their first items again, and a run killed at the wrong moment lost what a page had linked
+  to. Also in 1.1.0.
+- For your own actors: `ctx.pending(values)` works through a list and knows after a resume what is done; `ctx.note(data)` and
+  `ctx.notes()`, `ctx.counts(...)` and `ctx.first_time(key)` keep what was learned about a page together with the mark that
+  the page is done; `ctx.for_now()` is for what a stopped run stores until it goes on; `ctx.stored` is the number of items of the
+  whole run.
+- New command `ww-scraper contract`: everything other programs build on - actors with their input and items, run records, MCP
+  tools, HTTP endpoints, commands, Python names - as one JSON file. `--against FILE` names every change that could break such
+  a program. The files of 1.1 and 2.0 are in [`docs/contract`](docs/contract), and a test holds every later 2.x to the latter.
+- Pages are read into the tree a browser builds from them, by the rules of the HTML standard for tags
+  that are left open, closed in the wrong order or put where they do not belong. On 1,733 parser
+  tests of web-platform-tests the tree is the same in 1,704 ([`measurements/html-tree`](measurements/html-tree/README.md)),
+  and 8,000 random broken pages are compared with Chrome in the test suite. Before, text could leave the
+  element that hides it, and text in a table, a list or a page-wide form could get lost.
+- A page is read the same in every version of Python. Telling tags from text was left to the parser that comes with Python,
+  and what that makes of a page depends on its patch release; the package has its own now.
+- One pace per host for the whole process: runs that read the same site at the same time (API, MCP,
+  schedules, pipelines) share its interval, and a pause asked for with HTTP 429 or 503 holds all of them.
+- Every actor describes the items it stores, field by field, and every item is checked against that before it is
+  stored. Eight of them did before. `ww-scraper actors NAME` shows it, with the input; so do the API and `describe_actor`.
+  With all else that is new, a sitemap of 100,000 addresses takes 1.9 s of CPU time, 1.4 s before.
+- Every item of `media-collector` has a line of `attribution`, ready to print beside the image: title, author, source and
+  license, as Creative Commons asks for them. A file whose source gives no license is not taken.
+
+### Changed
+
+- What a host asks for holds for every request, whoever sends it: pages, robots.txt, files, media APIs and what your own actor
+  asks for through `ctx.session`. A pause (`Retry-After`) of up to 30 seconds is waited for. After a longer one nothing more
+  goes to that host until it is over: the run goes on with other hosts and says how many addresses it left out, and a resumed
+  run asks for them. Before, the page was given up and the next address of the same host was asked at once.
+- What a page marked `noindex` says is not stored, by whichever actor: `articles`, `events`, `product-catalog`, `job-postings`,
+  `structured-data`, `contact-details` and `screenshot` did store it, against what COMPLIANCE.md promises. The mark counts in
+  the page as served, after its scripts and in the header; pages left out are in `EXCLUDED`. `seo-audit`, `link-checker`,
+  `usage-rights` and `read-page` get such pages, for the reasons given there. Also in 1.1.0.
+- A page in a browser (`render`) obeys every rule of the crawl. Before a redirect that only browsers get, a script, a `<meta
+  refresh>` or a click leads on to another page, that page has to pass robots.txt, the host list and the guard against private
+  addresses, and waits for its turn; what a page loads obeys each robots.txt the run has read. The browser did enter pages that
+  robots.txt forbids, and their text was stored under the address of the page before. Now the item is the page it was led to,
+  with its own address, status and `noindex`, or the page asked for when it may not go there (`stats.renderRefused`, and the
+  log says where). Also in 1.1.0.
+- All that a page loads in a browser counts in `maxRequests` and `maxBytes`, and a budget ends in the middle of a page: four
+  pages with 200 images each made 812 requests with `maxRequests: 5`. A page that is cut is not stored, and a resumed run opens
+  it again.
+- robots.txt that answers "not now" (408, 425, 429) is asked again like one that answers 5xx, and allows nothing while it
+  stays that way; it was taken for "there is none". 451 is read like 401 and 403.
+- A time limit, an abort, Ctrl+C and a cancelled MCP call reach a run in the middle of a page. A page of 5 MB can take
+  ten seconds to read, and each of them waited for its end. Also in 1.1.0.
+- Lists keep the numbers the page gives them (`start`, `value`, `reversed`), and what stands in an item or a quote - code with
+  its indentation, another list, a table - stands in its place in the Markdown.
+- `requests` and `bytes` count every request that goes out, robots.txt and its redirects included, so `maxRequests` and
+  `maxBytes` hold for all of them. A page that has been started is finished.
+- MCP: `call_actor` answers after 45 seconds at the latest, with the run id when the run goes on
+  (`waitSecs` changes that); a run that FAILED is an error result with its reasons; the run is in `run`, with `status`,
+  `items`, `problems` and `records` beside it. At most 4 runs go on at once (`--max-runs`).
+- Ctrl+C, SIGTERM and a closed terminal stop a run as an abort does: what it has is stored, and it can be
+  resumed. A second one ends the process at once. `serve` settles its runs before it ends, and no browser is left behind.
+- A run whose process is gone (closed terminal, crash, power cut) no longer stays RUNNING for ever: the next one who
+  reads it finds it ABORTED, with what it had collected, and can resume it. Two processes can no longer
+  work on one run at the same time.
+- A stopped run no longer waits for its turn or for the next attempt, and the page it was about to read goes back to the
+  queue. `RunAborted` is no longer an `Exception`, so an actor that goes on after errors does not go on after a stop.
+- Addresses have one spelling in records, queues and requests, the one a browser uses: the host in ASCII
+  (`xn--...`), no default port, `..` and line breaks resolved. A `change-monitor` of a site that writes its addresses in
+  another way lists those pages once as new and once as removed.
+- `startUrls` without any web address is an input error. One broken address among others is listed as failed.
+- Text that a page hides from its visitors ("Sold out" in the template of a product that is in stock, sample reviews, orders
+  to the machine that reads it) is no longer part of `markdown` in `website-content-crawler` and `articles`: it is in
+  `hiddenText`, with the reason in `hiddenBy`. On 79 pages of live shops 34 had such text in their main content.
+  `change-monitor` compares what a page shows. What a visitor can open stays in the text: tabs, accordions, the answers of an
+  FAQ, "read more"; `foldedChars` counts it. A page that is hidden as a whole until its script has run is read, and marked
+  `shownByScript`.
+- The text of a page leaves out what only helps to get around on it: the sign behind headings and paragraphs of a
+  documentation (`¶`, `#`), a table of contents that says the headings again, "[edit]", the list of languages and the
+  categories of a wiki, and images that only decorate (`alt=""`). A heading that links to itself is a heading, and the number
+  of a note is `[[1]](#cite_note-1)` instead of the whole address. An article of Wikipedia got 27% shorter, 91 pages of live
+  shops 10%, and none of them lost a heading.
+- `articles` with `includeText` stores the text of the article alone. It was the content of the page, with the headline, the
+  byline and the captions; a page with several articles still gives that, and so do `website-content-crawler` and `read-page`.
+- The text of a page leaves out more of what is not its content: customer reviews, a box about the author (a byline stays),
+  bars to share it, the word "Advertisement" over an ad, legal notes, words that only a screen reader says, other articles
+  behind the one a page is about, and what a page says a second time for another kind of screen. `wholePage` brings all of it
+  back.
+- One page an actor cannot handle costs this page and not the run: it is listed in `FAILED_REQUESTS`, with the traceback in
+  the log. An actor that manages no page at all still ends the run as FAILED, after three pages at the latest,
+  and a resumed run reads them again. This holds for your own actors too.
+- A full disk, or a storage directory that cannot be written, is told in one sentence with its name: by the command line (exit
+  code 2), by the MCP tools and by the API (HTTP 500, `storage-refused`). A run that meets it ends FAILED with the reason,
+  keeps what it had stored and still calls its webhooks. Before, that was a traceback, a run that stayed RUNNING, or a
+  connection the API closed without an answer. It answers every other error nobody expected with HTTP 500 too.
+- Products, articles, events and job offers are found wherever a page puts them: in an `ItemList`, a blog or a calendar, as
+  the main entity of the page, in an `@graph` that is one object, with types written as addresses. What a page only lists
+  waits until the crawl is over, because the page of the thing itself says more about it; if that page was not read, the item
+  from the list is stored (`OUTPUT.onlyInLists`). 2,000 objects of a page are read instead of 100, and what is beyond is
+  counted.
+- `product-catalog` removes duplicates within one shop: two shops may give different products the same number. The sizes of a
+  product that all carry the number of the whole product are kept apart. Vehicles and food supplements count as products.
+- `events` reads festivals, hackathons, series and course dates as well, and leaves an event out as past only when its date
+  says so. `articles` does the same with `publishedAfter`, and counts articles without a date (`OUTPUT.skippedUndated`). Both
+  read `15.01.2027`, `January 15, 2027` and `Fri, 15 Jan 2027`, and list a date that is not ISO 8601 as an issue.
+- Checks of a run count the failures of the runs it started, and `maxFailedRatio` is the share of all addresses asked
+  for. A pipeline whose last step failed on every page passed, and one broken feed of six was a ratio of 1.
+- `maxItems` counts the items of the run itself: a pipeline with `maxItems: 10` no longer cuts the steps in between to 10
+  addresses. A step takes `maxUrls` addresses (100 unless you say more), and the run says how many it left out. A field in
+  `urlsFrom` that no item has is an error.
+- `watchName` and `monitorName` remember what was stored and nothing else, so what a limit left out comes in the next run,
+  and two runs with one name keep what both have seen.
+- `job-postings`: the key of an offer from a careers page holds its address, because some sites give all their offers one
+  identifier. A watch list of 1.x is recognised.
+- What a limit leaves out is said: links beyond `maxLinks`, feeds beyond `maxFeeds`, offers and addresses beyond theirs.
+- Masking tells telephone numbers from what only looks like them: dates, prices, EAN codes and most article numbers stay as
+  they are, and numbers written with dots, slashes or a country code in brackets are masked.
+- `media-collector` downloads an image for its live check only when the robots.txt of that host allows it. The official APIs
+  it asks have terms of their own. An item is stored as soon as it has passed the check.
+- A media source that gives nothing says why, in the log, in `OUTPUT` and on the command line: how many files were not taken
+  and for which reason, and an API that answers "too busy" with status 200, as Wikimedia Commons does, is a failed source
+  instead of an empty one. The images of The Met moved to another host of the museum and none was found any more; a source may
+  now use every host of its own domain. A file whose server breaks off, or an odd record, costs only itself.
+- A replay finds the pages that only a page marked `noindex`, or one the run's purpose rules out, links to.
+- An archive keeps what earlier runs left for a run: the snapshot of a `change-monitor`, which can be replayed now, and the
+  postings a `watchName` knew. A replay starts from that copy, so it finds the same changes and the same new postings; before,
+  every posting was new. The archive of a run that was stopped and went on is replayed whole. An actor that cannot be
+  replayed is not started when a `pipeline` in a replay calls it.
+- `schedule` checks the times and the input before it prints anything: `99 99 * * *`, the 31st of February and an input the
+  actor would refuse were printed as if they were fine. launchd gets the very times of the cron line, names of days and
+  months, ranges and steps included. A secret in the input is not printed.
+- `security-headers` counts a header as browsers do. One that is sent twice, by the server and by the program behind it, cost
+  points; every Content-Security-Policy holds, and `frame-ancestors *` protects nothing.
+- `seo-audit` gives points to pages only: a PDF or a page too large to read is listed as a failure. A site that answers every
+  address with a page has no sitemap and no llms.txt.
+- `sitemap` names the sites without a sitemap, and a sitemap that robots.txt names and that is not there is a failure.
+  `link-checker` checks the start pages before their links. `llms-txt` writes no draft for a site without a readable page.
+- `ww-scraper export` and `DatasetLoader` say that there is no dataset of a name; a typo read as an empty one.
+- The version of a ready actor (`actVersion` in a run record) is the version of the package. Nine of them had a number of
+  their own that stayed the same when they changed.
+- Every session, also `ctx.session` in your own actor, connects to public addresses only and takes no proxy from the
+  environment. `robots_ok()` says no when robots.txt cannot be read, as a crawl does.
+- An answer nobody reads (a redirect, a missing robots.txt, a file of another type, an error that is tried again) no longer
+  costs the site a new connection for the next request. Building the tree of a browser and keeping the order of the pages
+  cost no time against 1.1: [`bench/compare/versions.py`](bench/compare/versions.py) runs both by turns.
+
+### Security
+
+- robots.txt was asked about the address as a page wrote it, and the HTTP library sent a tidied one: a link to
+  `/public/../private` was fetched although `/private` is forbidden. Both now see the same address. Also in 1.1.0.
+- robots.txt is asked about the path as a page writes it and as a server reads it: `/a/..%2fprivate`, `//private` and
+  `/a/..;/private` led past a rule for `/private`. All rules of a file count, not only its first 5,000 per group and 50,000
+  lines; a crawler may be named with its version (`ww-scraper/2.0`); a byte order mark or UTF-16 no longer hides the first
+  group; only `Allow` and `Disallow` end a list of names; `%2A` and `%24` are letters of a path. Also in 1.1.0.
+- `--allow-host` of the MCP server: the robots.txt of an allowed host could send the run to any other one, `media-collector`
+  did not know the list, and an empty name, such as a shell variable that is not set, allowed every host. It is an error now.
+  Also in 1.1.0.
+- An answer whose headers do not end, before the body or behind it, or whose compressed body holds nothing, was read without a
+  limit, and so was the answer of a media API. DNS, connecting and TLS know the time limit of a run. Also in 1.1.0.
+- An answer with 100 headers or a line of more than 64 KB among them, which Python does not read, was asked for four times and
+  then called a network error. It is asked for once now, and the reason says what it was. Also in 1.1.0.
+- A cookie goes back to the host that set it and, when it says so, to the hosts below that one: not to all of `co.uk` or
+  `github.io`. One with a control character in it is not sent back, and a host can set 100 of them. Also in 1.1.0.
+- The pace of a host is one, however links write its name (`a.test.`, `0x5db8d822`): each spelling had its own. Also in 1.1.0.
+- The body of a redirect was read to its end, whatever its size, past `maxBytes` and every time limit. Also in 1.1.0.
+- A server that sends its headers, a page or robots.txt a byte at a time held a run far beyond its limits. One answer now has
+  one deadline, and a stop reaches a read that is under way. Also in 1.1.0.
+- Several regular expressions needed quadratic or exponential time on text made for it, so one
+  hostile page could hold up a run for hours. A test now times every pattern of the package.
+- What a page costs, in time, in memory and in characters written, stays in proportion to its length, whatever stands in it. A
+  page of 218 KB, short links under a base address of 8 KB, became 111 MB of Markdown and took 720 MB of memory. At most
+  500,000 elements of a page are read; the largest of 2,301 real pages had 15,798. Such pages were looked for with more than
+  29,000 random mixtures of tags, and the tests try some of them each time. Also in 1.1.0.
+- A browser went on after its run was stopped. Now it does not; pages that are too large or cannot be decoded count for
+  `maxBytes` as well.
+- Chrome connected to four hosts of its maker on every render, whatever its flags said. The proxy connects only to hosts that
+  a page asked for. Also in 1.1.0.
+- What a page wrote (addresses, titles, reasons) can no longer steer the terminal: not in tables and messages, not in the JSON
+  that commands print, and not in an export without `--out`. A file or a pipe gets every character as it is.
+- A storage directory can come from somebody else, unpacked from a mail or copied from another computer. A link in it that leads
+  out of it is refused everywhere: it showed and changed files of the reader through exports, the API, the MCP server, reports
+  and replays. A file counts as the record of the run its name says, so a planted one cannot settle, purge or report another,
+  and the media type of a stored record no longer writes headers of its own into the answer of the API. Also in 1.1.0.
+- A run id has one spelling. In capitals it passed for the name of a storage of your own, and on a disk that does not tell
+  capitals from small letters, as on most Macs, it opened the files of a run that was still going. Also in 1.1.0.
+- A CSV file could hold formulas in the names of its columns, which a page can choose, and in a text behind a `;`, a tab or a line
+  break, where a spreadsheet whose list separator is `;` begins a new cell. Also in 1.1.0.
+- MCP: characters that no reader sees (tag characters, direction overrides) are taken out of items and records too, as in
+  `read_page`, and the hint says how many. The addresses in `problems` and the names of sections in an error are marked as text
+  a website can have written.
+- `serve`: a token of blanks is none, so a random one is made; the blank itself was the token, and it could not be sent. A client
+  that says nothing for 30 seconds is let go; each one held a thread and a file for good. Also in 1.1.0.
+- `verify` finds a file that was added to a run also when the record of the run is not there.
+- A robots.txt that was cut off is no permission.
+
+### Fixed
+
+- A negative number in a CSV export is a number again; it had an apostrophe in front of it, like a formula. Also in 1.1.0.
+- A page that names its own fields could make a table of 145 MB from a dataset of 580 KB, and one with deeply nested data a JSON
+  export of 147 MB from 241 KB. A table has 1,000 columns at most, unless you name them with `fields`; what is left shares the
+  column `otherFields`, as JSON. An item nested deeper than 20 levels stands in one line. Also in 1.1.0.
+- A saved task whose actor is not there (a file of your own that was not loaded, a package that was removed) ended with a
+  traceback, and so did the list of all runs when one record was damaged. Also in 1.1.0.
+- A number above the line was glued to the one before it: `10<sup>6</sup>` was written as 106 and a price of `19<sup>99</sup>`
+  zł as 1999, in the text and, for shops that mark up their prices in the page, in `product-catalog` too. Now it is `10⁶` and
+  19.99, and the number of a note is `life¹` instead of `life1`. Also in 1.1.0.
+- Rendering waited in vain for pages that go on to another one by a script, keep a request open (long polling, streams of
+  events) or show an alert: after 60 seconds they were given up and the HTML without scripts was taken. They take a second or
+  two now, and a request that does not end is broken off after ten. A script that runs on for ever costs the page only what
+  comes after it. Also in 1.1.0.
+- What a page loads only when it comes into view (lists that grow, images, counters) was missing in rendered pages, the lower
+  images of a full-page screenshot too, and a page that prints itself gave no PDF. A page that a script says is another one
+  (`outerHTML`) is read as it is. Also in 1.1.0.
+- A rendered page comes a quarter sooner: nothing is loaded that nobody looks at, and a page that needs more time gets it
+  without being opened again.
+- `sitemap` read the addresses of photos in place of those of the pages when a sitemap names both; one damaged `.xml.gz` ended
+  the run for all sites; a sitemap in UTF-16 or ISO-8859-2, or compressed in several parts, was read in part or not at all.
+  Also in 1.1.0.
+- Pages could be taken for copies of each other because of their canonical address: `/product?id=7` that names `/product` as
+  its own was not read, and an address learned on a blog dropped pages of the shop. The content has to agree as well now:
+  the first pages of a site that call another address their original are compared with it, and what that shows about
+  `?view=print`, `?sort=price` or a slash at the end spares the site the requests for the rest of its copies. Two pages that
+  were read and differ take back whatever would make them one, and a page that was read before all this was known is not
+  stored once more. `maxPages` does not count the addresses that lead to a page the crawl had. Also in 1.1.0.
+- A page was missing when its print view came first and says `noindex`, or that its links are not to be followed: the crawl
+  took the page itself for a copy of what it had just left out. Also in 1.1.0.
+- `articles` stored one article of a blog page that carries one canonical address for all of them. Also in 1.1.0.
+- `product-catalog`: a price range written as a list with one `AggregateOffer` was lost, `0,125` was 125, and an average
+  rating of `4,667` is 4.667. Also in 1.1.0.
+- `extract` read 3.129 in the data of a page as 3129 when the page writes its decimals with a comma, and gave a product
+  without a price the price of the product beside it. When it refuses an example because a number is not on the page, it
+  names the number and the page, and says that a page filled in by scripts has to be rendered.
+- `ww-scraper schedule --task` looked for the task in `--storage` or `WW_SCRAPER_STORAGE_DIR` and printed a command that
+  looked for it elsewhere. An input written on several lines broke the crontab line, two schedules of one actor had one
+  launchd label, and a line break in the name of a folder began a job of its own. Also in 1.1.0.
+- `llms-txt` took a link to `/wiki/Mercury_(planet)` for no link, and the drafts of two sites on one host wrote over each
+  other. `places` counted what `maxItems` had left out. Also in 1.1.0.
+- `feed-reader` damaged the letters of feeds in ISO-8859-2 or Windows-1250. `package-info` took the version a registry lists
+  first for the newest one, and gave no date for npm packages with capitals in their name. `link-checker` followed the links
+  of a page that says `nofollow`. Also in 1.1.0.
+- With several workers, pages that a budget had paid for were not stored. A run whose budget was used up could go on past its
+  time limit. A run aborted while it waited for its turn sent no webhook.
+- A write that was cut off by a crash or a full disk cost the item, or the request, that was stored after it, and when the cut
+  was inside a letter like `ż`, the whole dataset or queue could not be read any more. It costs only itself now. Also in
+  1.1.0.
+- With Python up to 3.12 a link like `/list?a=1&section=2` led to `/list?a=1§ion=2`: names of parameters that begin like a
+  character of HTML (`copy`, `current`, `note`, `region`, `section`, `timestamp`, ...) were damaged. Also in 1.1.0.
+- On a computer whose list of trusted certificates is missing, every https page failed with "internal error: OSError". The
+  reason is named now, and `ww-scraper doctor` looks for that list. Also in 1.1.0.
+- A character reference with more digits than Python reads (`&#111...;`, over 4,300 of them) ended the text of a page there.
+  Also in 1.1.0.
+- One broken address on a page, in a sitemap, a feed or a redirect ended a whole run of `link-checker`, `sitemap` and others.
+- One page with a value of another type than usual in its data (a tax number as a number, a currency in a list, a title
+  beside its language) ended a whole run of `contact-details`, `product-catalog`, `articles` or `job-postings`. Such values
+  are read now. Also in 1.1.0.
+- XHTML is read by its own rules in every actor, so `<script/>` and `<div/>` end where they stand. Before, one of them could
+  swallow the rest of the page.
+- `articles` and `events` did not list pages that answered with an HTTP error in `FAILED_REQUESTS`.
+- A redirect to an address with letters like `ż` led to a wrong page.
+- Relative addresses in structured data (`articles`, `events`, `job-postings`), sitemaps, feeds and the `Sitemap:` lines of
+  robots.txt were lost.
+- JSON-LD over 200,000 characters was dropped without a word; a product with hundreds of variants has that. It is 2,000,000
+  now.
+- What a formula in MathML does not draw (the TeX note beside it, phantoms) and the text of icons in SVG no longer
+  appear in the text, the headings and the names of links.
+- Markdown: a link around a whole card is one link instead of a broken one over several paragraphs, the space in `<b>Price:
+  </b>12` is kept, formulas in MathML are written as `x = (a + b)/2`, and every caption of a table stays. Code that shows a
+  Markdown fence ended the code block early, and the lines after it could be taken for headings.
+- Code in elements nested more than 160 deep could end up in the text of a page, and text in
+  tables nested that deep was lost.
+- `NaN`, a number too large for a float or half of an emoji in the data of one page (JSON-LD, data in
+  scripts, APIs) lost that page or made the whole export unreadable for other parsers. They become `null` and U+FFFD.
+- Of an attribute given twice the last one counted; the first one does, as in browsers.
+- An id that ends in a line break was accepted as a dataset, key or run id.
+- Dates in an RSS export are read the same in every version of Python, and a number that is no date no longer ends the export.
+- `places`: an answer without elements is a failed run with its reason; it looked like an area without places.
+- `serve` with a token of your own did not print its address at once into a pipe, and output to a file or a pipe
+  is UTF-8 whatever the locale says.
+- The archive of 1.4.0 kept personal data in header values and notes and tokens in relative addresses, and missed some of the
+  places where a page can say `noindex`. Now they are masked like the rest, and `noindex` counts wherever it stands.
+- Pages that name their encoding only in an XML declaration are decoded with it.
+
+## 1.4.0 (2026-12-23)
+
+A run can keep the pages it read, be done again from them without the network, and be checked
+later. How it works and what it does not prove: [`docs/archive.md`](docs/archive.md).
+
+- Run option `archive` (CLI `--archive`, API, tasks): every response goes into a WARC 1.1 file (ISO 28500), with
+  errors, robots.txt as read and rendered pages. Off by default, because pages as served are not
+  masked. Bodies of pages the run's `purpose` rules out, bodies of `noindex` pages and cookie
+  values are not kept. At 1 GB (`--archive-max-mb`), or when the disk is almost full, the run goes on and the
+  archive is marked incomplete.
+- `ww-scraper replay <run-id>` runs the same actor on the archived pages and compares the items. No
+  connection is opened: an address that is not in the archive fails and is counted. With `--input` a
+  corrected recipe or setting is tried on the same pages, and the site is not asked again.
+- `ww-scraper verify <run-id>` checks the SHA-256 of the archive and of the results against the
+  manifest, and the manifest against a root hash kept elsewhere (`--root`).
+- `ww-scraper purge --archives` deletes only archives and replays and keeps the results.
+- Parallel crawls give the same items in the same order as a crawl with one worker. Before, two pages
+  fetched at the same time were taken in the order they arrived, so the duplicate check could keep a
+  different one of them in every run.
+- Fixed: a connection that broke in the middle of a page ended the whole run as FAILED. The page is now asked for
+  again and, if that does not help, listed in `FAILED_REQUESTS`. The same for a body that cannot be decompressed.
+
+## 1.3.0 (2026-12-23)
+
+Any field from any site, by example. How a value is found and when it is refused:
+[`docs/extract.md`](docs/extract.md).
+
+- New actor `extract`: copy the values you see on one or two pages, get the same fields from the
+  others. No selectors, no model. The learner records every independent way that leads to a value
+  (JSON-LD and other data, names, labels, the heading, the title) and reads them all on a new page. When they
+  do not agree the field is null and `issues` quotes both sides.
+- The recipe is plain JSON. `recipeName` keeps it for later runs. A run reports ways that stopped
+  working and proposes a recipe learned again from the pages it read (`RECIPE_PROPOSED`); it never swaps one in by itself.
+- [`bench/learn`](bench/learn/README.md): generated shop and article pages in 19 layouts, 13 of them held out, with
+  the generator committed before the learner. Wrong and missing values are counted apart, for ww-scraper,
+  AutoScraper and Scrapling, and on live shops against the shop's own product data: 87 of 88 values right, none wrong,
+  one missing, at the 5 of 22 shops that let themselves be read.
+- Fixed in the signals of 1.2.0: a denial could be lost behind a page with more than 40 statements; a charset label
+  that names a Python-only codec (`unicode_escape`) is now ignored, as browsers do; one malformed path
+  no longer discards the whole of `tdmrep.json`; and signals that cannot be read cost the page, not the run.
+
+## 1.2.0 (2026-12-23)
+
+A run can now say what its content is for, and pages whose publisher ruled that use out
+stay out of it. The signals, their precedence and the limits: [`docs/usage-signals.md`](docs/usage-signals.md).
+
+- `ww_scraper/usage.py` reads `Content-Usage` (IETF aipref drafts) and `Content-Signal` from
+  robots.txt and HTTP headers, TDMRep from `/.well-known/tdmrep.json`, headers and meta, `noai`,
+  and robots.txt groups that disallow known AI crawlers by name. The answer per use (AI
+  training, AI input, search, text and data mining) is `allowed`, `disallowed` or `unknown`,
+  with the statements behind it. Silence is `unknown`, never `allowed`. RSL and other licence
+  links are recorded and permit nothing.
+- Run option `purpose` (`search`, `ai-input`, `ai-train`, `tdm`), for every actor that reads pages, in the
+  CLI (`--purpose`), API, tasks and Python. The check sits in the crawler: the body of an excluded page
+  is dropped before any actor, dataset, named dataset or called run can see it, and before a
+  browser is started. Excluded pages are listed with their evidence in the run's `EXCLUDED`
+  record. `requireSignal` also leaves out pages that publish no permitting signal. The option
+  is refused by `media-collector`, which does not go through the crawler.
+- New actor `usage-rights`: the same reading as a report, without storing page content.
+- `website-content-crawler` items carry `usage`, so a dataset keeps the signals of its day.
+- A run in which no host answered at all ends FAILED ("no host answered"). It used to end
+  SUCCEEDED with an empty dataset. A run that stored nothing says why in its status message.
+- Fixed: `X-Robots-Tag: max-image-preview:none` was read as `none` and dropped the page.
+  Directives are now whole tokens, and one addressed to another bot (`googlebot: noindex`)
+  no longer counts for ww-scraper. `change-monitor` and `llms-txt` now honour the header too.
+- Fixed: pages that declare their charset only in `<meta>` (windows-1250, iso-8859-2) were
+  decoded as UTF-8, which replaced their accented letters. Order: byte order mark, HTTP header, meta.
+- Fixed: the browser's stderr pipe is closed after a render.
+- `ww-scraper --version`.
+
 ## 1.1.0 (2026-12-12)
 
 The library code is unchanged from 1.0.0; only the version string differs. This release

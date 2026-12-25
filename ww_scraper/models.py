@@ -54,5 +54,13 @@ class Resource:
         for f in ("page", "url", "thumbnail", "author_url", "license_url"):
             setattr(self, f, clean_url(getattr(self, f)))
 
+    @property
+    def attribution(self) -> str:
+        """Title, author, source and license in one line, as Creative Commons asks for them. The author is left
+        out when the source names none."""
+        who = f" by {self.author}" if self.author else ""
+        terms = f"{self.license} ({self.license_url})" if self.license_url else self.license
+        return ", ".join(part for part in (f'"{self.title}"{who}', self.page or self.url, terms) if part)
+
     def to_dict(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "attribution": self.attribution}

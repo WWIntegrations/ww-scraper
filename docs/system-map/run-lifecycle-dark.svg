@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 992 248" width="992" height="248" role="img" aria-labelledby="t d">
-<title id="t">From input to run record</title><desc id="d">Input JSON is validated against the actor schema. A run record is created and the actor runs with a run context. The record ends as succeeded, failed or aborted with statistics.</desc>
+<title id="t">From input to run record</title><desc id="d">Input JSON is validated against the actor schema. A run record is created and the actor runs with a run context. The record ends as succeeded, failed, aborted or timed out, with statistics.</desc>
 <style>:root{--tlo:#050507;--tekst:#FDFFF5;--linia:#A8A8B0;--strefa:#A8A8B0;--wezel:#14141C;--wezel-tekst:#FDFFF5;--akcent:#8C8CF0;}text{font-family:system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;fill:var(--tekst)}.n{font-size:13px;font-weight:600;fill:var(--wezel-tekst)}.p{font-size:11px;fill:var(--wezel-tekst)}.s{font-size:12px;fill:var(--strefa)}.tt{font-size:16px;font-weight:700}.wz{fill:var(--wezel);stroke:var(--linia);stroke-width:1.5}.bram{stroke:var(--akcent);stroke-width:3}.mod{stroke-dasharray:0}.st{fill:none;stroke:var(--strefa);stroke-width:1.5;stroke-dasharray:6 4}.kr{stroke:var(--linia);stroke-width:1.5;fill:none}.gr{stroke:var(--akcent);stroke-width:2.5}.gt{fill:var(--akcent)}</style>
 <rect width="992" height="248" fill="#050507"/>
 <text class="tt" x="40" y="32">From input to run record</text>
@@ -20,5 +20,5 @@
 <text class="p" x="620" y="178" text-anchor="middle">READY then RUNNING</text></g>
 <g data-id="rec" data-typ="usluga"><rect class="wz" x="784" y="116" width="168" height="72" rx="8"/>
 <text class="n" x="868" y="144" text-anchor="middle">Run record</text>
-<text class="p" x="868" y="178" text-anchor="middle">SUCCEEDED, FAILED, ABORTED</text></g>
+<text class="p" x="868" y="178" text-anchor="middle">one of 4 final statuses</text></g>
 </svg>

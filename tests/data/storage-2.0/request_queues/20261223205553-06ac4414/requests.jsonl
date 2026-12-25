@@ -1,0 +1,7 @@
+{"op": "add", "unique_key": "http://127.0.0.1:55694/", "url": "http://127.0.0.1:55694/", "depth": 0, "user_data": {}}
+{"op": "handled", "unique_key": "http://127.0.0.1:55694/", "page": ["http://127.0.0.1:55694/", "http://127.0.0.1:55694/", ""]}
+{"op": "add", "unique_key": "http://127.0.0.1:55694/one", "url": "http://127.0.0.1:55694/one", "depth": 1, "user_data": {}}
+{"op": "add", "unique_key": "http://127.0.0.1:55694/two?a=1&b=2", "url": "http://127.0.0.1:55694/two?b=2&a=1", "depth": 1, "user_data": {}}
+{"op": "add", "unique_key": "http://127.0.0.1:55694/three", "url": "http://127.0.0.1:55694/three", "depth": 1, "user_data": {}}
+{"op": "add", "unique_key": "http://127.0.0.1:55694/gone", "url": "http://127.0.0.1:55694/gone", "depth": 1, "user_data": {}}
+{"op": "handled", "unique_key": "http://127.0.0.1:55694/one", "page": ["http://127.0.0.1:55694/one", "http://127.0.0.1:55694/one", ""]}

@@ -2,6 +2,8 @@
 tasks, run statistics and the OpenAPI description - offline."""
 import json
 import re
+import socket
+import time
 from pathlib import Path
 
 import pytest
@@ -129,3 +131,53 @@ def test_openapi_covers_every_documented_route_and_is_published(api):
     assert _get(api, "/v2/openapi.json").json()["openapi"] == "3.1.0"
     published = json.loads(Path(__file__).resolve().parents[1].joinpath("docs", "openapi.json").read_text())
     assert published == json.loads(json.dumps(spec())), "run: python -m ww_scraper.openapi"
+
+
+# --- clients that say nothing, and tokens ------------------------------------------------------------
+
+def _raw(api, sent: bytes) -> bytes:
+    """All that the server answers on one connection until it hangs up."""
+    with socket.create_connection((api.host, api.port), timeout=10) as s:
+        s.sendall(sent)
+        got = b""
+        while part := s.recv(65536):
+            got += part
+        return got
+
+
+def test_a_silent_client_does_not_hold_the_server(storage, monkeypatch):
+    """Each connection costs a thread and a file: a page open in the browser could take all of them."""
+    monkeypatch.setattr(api_mod._Handler, "timeout", 0.4)
+    api = ScraperAPI(storage, port=0, token="t")
+    api.start()
+    try:
+        started = time.monotonic()
+        assert _raw(api, b"") == b"" and _raw(api, b"GET /v2/acts HTT") == b""
+        head = (f"POST /v2/acts/sitemap/runs HTTP/1.1\r\nHost: {api.host}:{api.port}\r\nAuthorization: Bearer t\r\n"
+                "Content-Type: application/json\r\nContent-Length: 20\r\n\r\n").encode()
+        got = _raw(api, head + b'{"startUrls"')
+        assert got.split(b"\r\n")[0].endswith(b" 408 Request Timeout") and b'"request-timeout"' in got
+        assert time.monotonic() - started < 5 and storage.list_runs() == []
+        assert requests.get(api.url + "/v2/acts", headers=H, timeout=5).status_code == 200
+    finally:
+        api.shutdown()
+
+
+def test_an_empty_token_does_not_open_the_server(storage, monkeypatch):
+    """TOKEN= in a file of settings, or `$(cat token)` of a file that is not there."""
+    monkeypatch.delenv("WW_SCRAPER_API_TOKEN", raising=False)
+    for blank in ("", " ", "\t\n"):
+        api = ScraperAPI(storage, port=0, token=blank)
+        api.start()
+        try:
+            assert api.token_generated and len(api.token) >= 32
+            for sent in ({}, {"Authorization": "Bearer "}, {"Authorization": f"Bearer {blank.strip()}"}):
+                assert requests.get(api.url + "/v2/acts", headers=sent, timeout=5).status_code == 401
+        finally:
+            api.shutdown()
+    monkeypatch.setenv("WW_SCRAPER_API_TOKEN", "  from-a-file\n")
+    assert ScraperAPI(storage, port=0).token == "from-a-file"
+    for bad in ("two words", "za\u017c\u00f3\u0142\u0107", "a\r\nX: 1"):
+        with pytest.raises(ValueError, match="token has to be") as e:
+            ScraperAPI(storage, port=0, token=bad)
+        assert bad not in str(e.value)

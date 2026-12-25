@@ -14,7 +14,7 @@ The counts come from the server and the dataset, not from what the crawler repor
 
 2026-11-28, `minIntervalSecs` 0.5, one request in flight. Raw numbers: [`results.json`](results.json).
 
-| | 0.10.0 | now |
+| | 0.10.0 | 1.0.0 |
 |---|---|---|
 | killed after / page limit | 150 / 300 | 150 / 300 |
 | items after the resume | 283 | 277 |
@@ -28,6 +28,8 @@ pages the first process had saved; after the resume they looked new, were fetche
 again, 38 times in a 300-page run (13% of the dataset). Now each page the guard registers is
 written into the same journal line that marks its request handled, and a resumed crawl
 replays those lines before it fetches anything.
+
+2.0.0 gives the numbers of 1.0.0 for the 300 pages (2026-12-24).
 
 ## What it does not say
 

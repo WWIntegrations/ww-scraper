@@ -1,0 +1,32 @@
+{
+  "savedAt": "2026-12-23T20:55:52.890Z",
+  "runId": "20261223205552-ab0f022c",
+  "pages": {
+    "http://127.0.0.1:55677/": {
+      "hash": "217351af94ab06059551c210ee417ad4a689358b4de9e76edf4a87e0c0522ac0",
+      "title": "Home",
+      "wordCount": 10,
+      "links": [
+        "http://127.0.0.1:55677/gone",
+        "http://127.0.0.1:55677/one",
+        "http://127.0.0.1:55677/three",
+        "http://127.0.0.1:55677/two?b=2&a=1"
+      ]
+    },
+    "http://127.0.0.1:55677/one": {
+      "hash": "72fe3013be94df3bad136037968a47f3249e08aae94d544629bf227e3b45070f",
+      "title": "One",
+      "wordCount": 6
+    },
+    "http://127.0.0.1:55677/two?b=2&a=1": {
+      "hash": "4bff4b90eed3eb9b7dbbe12623fb50050a9cd276d36dd8e3dbaa43aa5274957d",
+      "title": "Two",
+      "wordCount": 6
+    },
+    "http://127.0.0.1:55677/three": {
+      "hash": "33bff2fffbb440d5e8d2b67088e9d599e85900ee564675c35555c663394d290c",
+      "title": "Three",
+      "wordCount": 6
+    }
+  }
+}

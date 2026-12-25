@@ -2,9 +2,12 @@
 (robots.txt, sitemap, /llms.txt). Issues carry a severity: error, warning or info."""
 from __future__ import annotations
 
-from ..actor import (AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, MIN_INTERVAL, REDACT, RENDER,
+import collections
+
+from ..actor import (AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, EVERY_ADDRESS, MIN_INTERVAL, REDACT, RENDER,
                      START_URLS, WAIT_FOR, Actor)
 from ..compliance import origin_of
+from ..schema import BOOL, INT, INT_OR_NULL, OBJ, STR, STR_OR_NULL, STRS, many, one_of, shape
 
 TITLE_RANGE = (10, 60)
 DESC_RANGE = (50, 160)
@@ -31,7 +34,7 @@ def audit_page(res, doc) -> dict:
     h1 = len(doc.headings.get("h1", []))
     alt_missing = sum(1 for im in doc.images if im["alt"] is None)
     xrt = res.headers.get("x-robots-tag", "").lower()
-    noindex = doc.noindex or "noindex" in xrt
+    noindex = doc.noindex or res.noindex
     item.update({
         "title": doc.title, "titleLength": tl,
         "description": doc.description, "descriptionLength": dl,
@@ -86,10 +89,17 @@ def audit_page(res, doc) -> dict:
     return item
 
 
+def _there(res):
+    """Does the site have this file? None: it could not be asked. A site that answers every address with a page of
+    its own does not have it."""
+    return None if res.blocked or not res.status else res.status == 200 and not res.is_html
+
+
 class SeoAudit(Actor):
     name = "seo-audit"
     title = "SEO Audit"
     description = "On-page SEO audit per URL plus robots.txt, sitemap and llms.txt presence."
+    reads_noindex = True
     input_schema = {
         "type": "object",
         "required": ["startUrls"],
@@ -99,6 +109,7 @@ class SeoAudit(Actor):
             "maxDepth": {"type": "integer", "default": 2, "minimum": 0, "maximum": 20},
             "includeGlobs": {"type": "array", "items": {"type": "string"}, "default": []},
             "excludeGlobs": {"type": "array", "items": {"type": "string"}, "default": []},
+            "everyAddress": EVERY_ADDRESS,
             "minIntervalSecs": MIN_INTERVAL,
             "maxConcurrency": CONCURRENCY,
             "autoscaleConcurrency": AUTOSCALE,
@@ -109,40 +120,47 @@ class SeoAudit(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "url finalUrl status issues score", url=STR, finalUrl=STR, status=INT, redirects=INT, score=INT_OR_NULL,
+        issues=many(shape("severity code message", severity=one_of(*_PENALTY), code=STR, message=STR)),
+        # of a start page that could not be read: refused, a file, too large
+        measured=BOOL, reason=STR,
+        # of a page that was read
+        title=STR, titleLength=INT, description=STR, descriptionLength=INT, h1Count=INT, h1=STRS, canonical=STR,
+        canonicalIsSelf=BOOL, robots=STR_OR_NULL, xRobotsTag=STR_OR_NULL, noindex=BOOL, lang=STR,
+        hreflang=many(shape("hreflang href", hreflang=STR, href=STR)), og=OBJ, jsonldTypes=STRS, microdataTypes=STRS,
+        imagesTotal=INT, imagesMissingAlt=INT, wordCount=INT)}
+
     def run(self, ctx):
         inp = ctx.input
         crawler = ctx.crawler()
-        counts = {}
+        count = ctx.counts(issueCounts={}, pages=0)
+        origins = {origin_of(u): None for u in inp["startUrls"]}
 
         def on_page(res, req, doc):
-            if res.blocked:
+            if res.blocked or doc is None and res.status == 200:       # refused, or a file, or too large to read
                 ctx.record_failure(req["url"], res.error)
                 if req.get("depth", 0) == 0:
                     # a start URL that could not be read stays visible in the dataset
-                    ctx.push_data({"url": req["url"], "finalUrl": res.final_url, "status": res.status,
-                                   "measured": False, "reason": res.error, "issues": [], "score": None})
+                    count.add(pages=ctx.push_data({
+                        "url": req["url"], "finalUrl": res.final_url, "status": res.status, "measured": False,
+                        "reason": res.error, "issues": [], "score": None}))
                 return
             item = audit_page(res, doc)
-            for i in item["issues"]:
-                counts[i["code"]] = counts.get(i["code"], 0) + 1
-            ctx.push_data(item)
+            count.add(pages=ctx.push_data(item), issueCounts=collections.Counter(i["code"] for i in item["issues"]))
 
-        crawler.crawl(inp["startUrls"], on_page, max_pages=inp["maxPages"],
-                      max_depth=inp["maxDepth"], include=inp["includeGlobs"] or None,
-                      exclude=inp["excludeGlobs"] or None)
-        sites = {}
-        for origin in dict.fromkeys(origin_of(u) for u in inp["startUrls"]):
-            ctx.check_abort()
-            entry = crawler.robots.get(origin + "/")
-            sm = crawler.fetch(origin + "/sitemap.xml", accept_types=None, read_body=False)
-            llms = crawler.fetch(origin + "/llms.txt", accept_types=None, read_body=False)
-            # None = could not be checked (blocked or no answer), which is not "absent"
-            sites[origin] = {
-                "robotsTxt": entry.status,
-                "robotsSitemaps": entry.sitemaps,
-                "sitemapXml": None if (sm.blocked or not sm.status) else sm.status == 200,
-                "llmsTxt": (None if (llms.blocked or not llms.status) else
-                            llms.status == 200 and not llms.content_type.startswith("text/html")),
-            }
-        ctx.set_value("OUTPUT", {"sites": sites, "issueCounts": counts,
-                                 "pages": ctx.dataset.count()})
+        try:
+            crawler.crawl(inp["startUrls"], on_page, max_pages=inp["maxPages"],
+                          max_depth=inp["maxDepth"], include=inp["includeGlobs"] or None,
+                          exclude=inp["excludeGlobs"] or None)
+            for origin in ctx.pending(origins):
+                entry = crawler.robots.get(origin + "/")
+                sm = crawler.fetch(origin + "/sitemap.xml", accept_types=None, read_body=False, _helper=True)
+                llms = crawler.fetch(origin + "/llms.txt", accept_types=None, read_body=False, _helper=True)
+                ctx.note({"origin": origin, "site": {
+                    "robotsTxt": entry.status,
+                    "robotsSitemaps": entry.sitemaps,
+                    "sitemapXml": _there(sm), "llmsTxt": _there(llms),
+                }})
+        finally:
+            ctx.set_value("OUTPUT", {"sites": {note["origin"]: note["site"] for note in ctx.notes()}, **count})

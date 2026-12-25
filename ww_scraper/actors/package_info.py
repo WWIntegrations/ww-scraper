@@ -9,17 +9,18 @@ addresses) are not read.
 """
 from __future__ import annotations
 
+import collections
 import re
 from urllib.parse import quote
 
 from ..actor import REDACT, Actor
-from ..schema import STR_OR_NULL
-from ._api import first, get_json
+from ..schema import INT, INT_OR_NULL, OBJ_OR_NULL, STR, STR_OR_NULL, STRS, one_of, shape
+from ._api import dig, first, get_json
 
 SPEC = re.compile(r"(npm|rubygems|packagist):(\S+)")
-NPM_NAME = re.compile(r"(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]{0,213}")
+NPM_NAME = re.compile(r"(@[a-z0-9][a-z0-9._~-]*/)?[A-Za-z0-9][A-Za-z0-9._~-]{0,213}")     # capitals: names from before 2017
 GEM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
-PACKAGIST_NAME = re.compile(r"[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*")
+PACKAGIST_NAME = re.compile(r"[a-z0-9]+(?:[_.-][a-z0-9]+)*/[a-z0-9]+(?:(?:[_.]|-{1,2})[a-z0-9]+)*")
 UNSTABLE = re.compile(r"(^dev-|-dev$|alpha|beta|rc|\.x-dev)", re.I)
 
 
@@ -40,7 +41,21 @@ def _license(v):
         return " OR ".join(names) or None
     if isinstance(v, dict):
         v = v.get("type")
+    return _word(v)
+
+
+def _word(v):
     return v if isinstance(v, str) and v else None
+
+
+def _number(release: dict) -> list:
+    """The version of a release, to compare it with others: 7.4.10 is above 7.4.9."""
+    return [int(n) for n in re.findall(r"\d+", _word(release.get("version_normalized")) or _word(release.get("version")) or "")
+            if len(n) < 20]
+
+
+def _count(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
 def _record(ecosystem, name, **kw):
@@ -60,30 +75,30 @@ def _record(ecosystem, name, **kw):
     return rec
 
 
-def npm(doc, name, url):
+def npm(doc, name, url, published=None):
     deps = doc.get("dependencies") if isinstance(doc.get("dependencies"), dict) else {}
-    dep = doc.get("deprecated")
-    return _record("npm", doc.get("name") or name, version=doc.get("version"),
-                   description=doc.get("description") if isinstance(doc.get("description"), str) else None,
+    return _record("npm", _word(doc.get("name")) or name, version=_word(doc.get("version")), publishedAt=published,
+                   description=_word(doc.get("description")),
                    license=_license(doc.get("license") or doc.get("licenses")),
-                   homepage=doc.get("homepage") if isinstance(doc.get("homepage"), str) else None,
+                   homepage=_word(doc.get("homepage")),
                    repository=_repo(doc.get("repository")),
                    dependencies=[f"{k} {v}" for k, v in sorted(deps.items())],
-                   deprecated=dep if isinstance(dep, str) and dep else None, registryUrl=url,
+                   deprecated="deprecated" if doc.get("deprecated") is True else _word(doc.get("deprecated")), registryUrl=url,
                    engines=doc.get("engines") if isinstance(doc.get("engines"), dict) else None)
 
 
 def rubygems(doc, name, url):
-    deps = ((doc.get("dependencies") or {}).get("runtime") or []) if isinstance(doc.get("dependencies"), dict) else []
-    return _record("rubygems", doc.get("name") or name, version=doc.get("version"),
-                   publishedAt=doc.get("version_created_at"),
-                   description=doc.get("info") if isinstance(doc.get("info"), str) else None,
+    deps = dig(doc, "dependencies", "runtime")
+    deps = deps if isinstance(deps, list) else []
+    return _record("rubygems", _word(doc.get("name")) or name, version=_word(doc.get("version")),
+                   publishedAt=_word(doc.get("version_created_at")),
+                   description=_word(doc.get("info")),
                    license=_license(doc.get("licenses")),
-                   homepage=first(doc.get("homepage_uri"), doc.get("project_uri")),
+                   homepage=first(_word(doc.get("homepage_uri")), _word(doc.get("project_uri"))),
                    repository=_repo(doc.get("source_code_uri")),
                    dependencies=[f"{d.get('name')} {d.get('requirements')}".strip() for d in deps
                                  if isinstance(d, dict) and d.get("name")],
-                   downloads=doc.get("downloads") if isinstance(doc.get("downloads"), int) else None,
+                   downloads=_count(doc.get("downloads")),
                    registryUrl=url)
 
 
@@ -91,18 +106,18 @@ def packagist(doc, name, url):
     pkg = doc.get("package") if isinstance(doc.get("package"), dict) else {}
     versions = pkg.get("versions") if isinstance(pkg.get("versions"), dict) else {}
     stable = [v for k, v in versions.items() if isinstance(v, dict) and not UNSTABLE.search(k)]
-    latest = max(stable, key=lambda v: v.get("time") or "", default={})
+    # not the last one published: old versions still get security releases
+    latest = max(stable, key=lambda v: (_number(v), _word(v.get("time")) or ""), default={})
     req = latest.get("require") if isinstance(latest.get("require"), dict) else {}
-    downloads = pkg.get("downloads") if isinstance(pkg.get("downloads"), dict) else {}
     abandoned = pkg.get("abandoned")
-    return _record("packagist", pkg.get("name") or name, version=latest.get("version"),
-                   publishedAt=latest.get("time"),
-                   description=pkg.get("description") if isinstance(pkg.get("description"), str) else None,
+    return _record("packagist", _word(pkg.get("name")) or name, version=_word(latest.get("version")),
+                   publishedAt=_word(latest.get("time")),
+                   description=_word(pkg.get("description")),
                    license=_license(latest.get("license")),
-                   homepage=latest.get("homepage") if isinstance(latest.get("homepage"), str) else None,
+                   homepage=_word(latest.get("homepage")),
                    repository=_repo(pkg.get("repository")),
                    dependencies=[f"{k} {v}" for k, v in sorted(req.items())],
-                   downloads=downloads.get("total") if isinstance(downloads.get("total"), int) else None,
+                   downloads=_count(dig(pkg, "downloads", "total")),
                    deprecated=(f"abandoned, use {abandoned}" if isinstance(abandoned, str)
                                else "abandoned" if abandoned is True else None),
                    registryUrl=url)
@@ -110,11 +125,12 @@ def packagist(doc, name, url):
 
 class PackageInfo(Actor):
     name = "package-info"
-    version = "1.0.0"
     title = "Package Info"
     description = ("Latest version, licence, repository, dependencies and downloads of npm, RubyGems and "
                    "Packagist packages, from the registries' own JSON APIs.")
     NPM = "https://registry.npmjs.org/{}/latest"
+    # what the registry says about a version has no date, and the whole package can be 30 MB: its search tells it
+    NPM_DATE = "https://registry.npmjs.org/-/v1/search?size=5&text={}"
     RUBYGEMS = "https://rubygems.org/api/v1/gems/{}.json"
     PACKAGIST = "https://packagist.org/packages/{}.json"
     input_schema = {
@@ -130,12 +146,22 @@ class PackageInfo(Actor):
         },
     }
     dataset_schema = {
-        "fields": {"type": "object", "required": ["ecosystem", "name", "version", "issues"],
-                   "properties": {"ecosystem": {"type": "string"}, "name": {"type": "string"}, "version": STR_OR_NULL,
-                                  "license": STR_OR_NULL, "issues": {"type": "array", "items": {"type": "string"}}}},
+        "fields": shape("ecosystem name version issues",
+                        ecosystem=one_of("npm", "rubygems", "packagist"), name=STR, version=STR_OR_NULL,
+                        publishedAt=STR_OR_NULL, description=STR_OR_NULL, license=STR_OR_NULL, homepage=STR_OR_NULL,
+                        repository=STR_OR_NULL, dependencies=STRS, dependencyCount=INT, downloads=INT_OR_NULL,
+                        deprecated=STR_OR_NULL, registryUrl=STR_OR_NULL, engines=OBJ_OR_NULL, issues=STRS),
         "views": {"overview": {"title": "Overview", "fields": ["ecosystem", "name", "version", "publishedAt",
                                                                 "license", "dependencyCount", "repository"]}},
     }
+
+    def _npm_date(self, crawler, doc):
+        data, _ = get_json(crawler, self.NPM_DATE.format(quote(str(doc.get("name")), safe="@")))
+        for found in (data.get("objects") if isinstance(data, dict) and isinstance(data.get("objects"), list) else ()):
+            package = dig(found, "package")
+            if isinstance(package, dict) and all(package.get(k) == doc.get(k) for k in ("name", "version")):
+                return _word(package.get("date"))
+        return None
 
     def _url(self, ecosystem, name):
         if ecosystem == "npm" and NPM_NAME.fullmatch(name):
@@ -146,30 +172,34 @@ class PackageInfo(Actor):
             return self.PACKAGIST.format(name)
         return None
 
+    def _look_up(self, ctx, crawler, spec):
+        m = SPEC.fullmatch(spec)
+        url = self._url(m.group(1), m.group(2)) if m else None
+        if url is None:
+            ctx.record_failure(spec, "not a valid package name for this registry")
+            return None
+        data, err = get_json(crawler, url)
+        if err or not isinstance(data, dict):
+            ctx.record_failure(url, err or "unexpected response")
+            return None
+        if m.group(1) == "npm":
+            return npm(data, m.group(2), url, self._npm_date(crawler, data))
+        return {"rubygems": rubygems, "packagist": packagist}[m.group(1)](data, m.group(2), url)
+
     def run(self, ctx):
         crawler = ctx.crawler()
-        summary = {"requested": 0, "found": 0, "failed": 0, "ecosystems": {}}
-        norm = {"npm": npm, "rubygems": rubygems, "packagist": packagist}
-        for i, spec in enumerate(dict.fromkeys(ctx.input["packages"])):
-            if ctx.aborted:
-                break
-            summary["requested"] += 1
-            m = SPEC.fullmatch(spec)
-            url = self._url(m.group(1), m.group(2)) if m else None
-            if url is None:
-                ctx.record_failure(spec, "not a valid package name for this registry")
-                summary["failed"] += 1
-                continue
-            data, err = get_json(crawler, url)
-            if err or not isinstance(data, dict):
-                ctx.record_failure(url, err or "unexpected response")
-                summary["failed"] += 1
-                continue
-            rec = norm[m.group(1)](data, m.group(2), url)
-            if rec["description"]:
-                rec["description"] = ctx.redact_text(rec["description"])
-            ctx.push_data(rec)
-            summary["found"] += 1
-            summary["ecosystems"][m.group(1)] = summary["ecosystems"].get(m.group(1), 0) + 1
-            ctx.set_status_message(f"{i + 1}/{len(ctx.input['packages'])} packages read")
-        ctx.set_value("OUTPUT", summary)
+        specs = list(dict.fromkeys(ctx.input["packages"]))
+        try:
+            for spec in ctx.pending(specs):
+                ctx.set_status_message(f"{len(ctx.queue.done) + 1}/{len(specs)} packages read")
+                rec = self._look_up(ctx, crawler, spec)
+                if rec is not None:
+                    if rec["description"]:
+                        rec["description"] = ctx.redact_text(rec["description"])
+                    ctx.push_data(rec)
+            ctx.set_status_message(f"{len(specs)}/{len(specs)} packages read")
+        finally:
+            found = collections.Counter(rec["ecosystem"] for rec in ctx.dataset.iter_items())
+            failed = ctx.total_stats().get("failed", 0)
+            ctx.set_value("OUTPUT", {"requested": sum(found.values()) + failed, "found": sum(found.values()),
+                                     "failed": failed, "ecosystems": dict(found)})

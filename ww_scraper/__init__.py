@@ -4,7 +4,7 @@ Public API:
   search(query, sources=..., limit=..., verify=...) -> list[Resource]   (v0.1 media)
   run_actor(name, input, storage=None, ...) -> run record                (v0.2 actors)
 
-Every fetch is robots.txt-checked, rate-limited per host and SSRF-guarded.
+Every page and file is robots.txt-checked, and every request rate-limited per host and SSRF-guarded.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def run_actor(*args, **kwargs):
     return _run(*args, **kwargs)
 
 
-def search(query, sources=None, limit=12, verify=True, session=None, report=None):
+def search(query, sources=None, limit=12, verify=True, session=None, report=None, on_item=None):
     """Search one or more compliant sources and return verified Resource items.
 
     query   : free-text query
@@ -38,13 +38,16 @@ def search(query, sources=None, limit=12, verify=True, session=None, report=None
     verify  : fetch each asset and confirm it is a live image (recommended)
     session : optional requests.Session (a polite one is created if omitted)
     report  : optional dict, filled per source with {"found", "verified"} and, when the
-              source failed or could not run, "error" or "skipped". One source failing never
-              sinks the others, and with a report it never fails silently either.
+              source failed or could not run, "error" or "skipped". "refused" says why files were
+              not taken: {reason: how many}. One source failing never sinks the others, and with
+              a report it never fails silently either.
+    on_item : optional, called with each item as soon as it has passed the check
     """
     from . import verify as _verify
     from .compliance import make_session
 
     sess = session or make_session()
+    files = _verify.Files(sess)
     names = sources or list(SOURCES)
     out = []
     report = {} if report is None else report
@@ -62,8 +65,19 @@ def search(query, sources=None, limit=12, verify=True, session=None, report=None
         except Exception as e:  # noqa: BLE001 - recorded, and the other sources still run
             report[name] = {"found": 0, "verified": 0, "error": f"{type(e).__name__}: {e}"[:300]}
             continue
+        files.api_hosts = getattr(src, "api_hosts", ())
         allow = getattr(src, "allow_hosts", None)
-        kept = [r for r in items if not verify or _verify.verify_resource(sess, r, allowlist=allow)]
-        report[name] = {"found": len(items), "verified": len(kept)}
-        out += kept
+        mine = report[name] = {"found": len(items), "verified": 0}
+        for item in items:
+            why = "no license given" if not item.license else ""
+            if not why and verify:
+                why = _verify.why_not(sess, item, allowlist=allow, refusal=files.refusal)
+            if why:
+                refused = mine.setdefault("refused", {})
+                refused[why] = refused.get(why, 0) + 1
+                continue
+            mine["verified"] += 1
+            out.append(item)
+            if on_item is not None:
+                on_item(item)
     return out

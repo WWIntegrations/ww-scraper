@@ -2,22 +2,34 @@
 
 - Groups: one or more `User-agent` lines followed by rules. Groups naming the same
   token are merged. A crawler obeys the group whose token equals its own product token
-  (case-insensitive); if there is none, the `*` group; if there is none, no rules.
+  (case-insensitive); if there is none, the `*` group; if there is none, no rules. A
+  version or a comment behind the token (`User-agent: ww-scraper/2.0`) is not part of it.
 - Rules: `Allow` / `Disallow` path patterns with `*` (any run of characters) and a
-  trailing `$` (end of the URL path). The longest matching pattern wins; on a tie
-  `Allow` wins. An empty pattern is not a rule. `/robots.txt` is always fetchable.
-- Also read: `Sitemap` (anywhere in the file) and the non-standard `Crawl-delay`.
+  trailing `$` (end of the URL path); `%2A` and `%24` are the characters themselves. The
+  longest matching pattern wins; on a tie `Allow` wins. An empty pattern is not a rule.
+  `/robots.txt` is always fetchable.
+- An address that many servers read as another path (`/a/..%2Fprivate`, `/a//private`) has
+  to be allowed in both spellings.
+- What owners often write in place of the standard is read the way they mean it, and mostly as
+  Google reads it: a line without its colon, `Dissallow`, a whole address after `Disallow`.
+- Also read: `Sitemap` (anywhere in the file), the non-standard `Crawl-delay`, and the usage
+  signals `Content-Usage`, `Content-Signal` (per group, optional path) and `License` (whole
+  file). Usage signals never change what may be fetched; ww_scraper/usage.py reads them. None
+  of these lines ends a list of `User-agent` lines (RFC 9309, 2.2.4).
 
 Matching is a single left-to-right scan with `str.find` per pattern, so it is linear in
 the URL length for each rule and has no regular-expression backtracking.
 """
 from __future__ import annotations
 
+import re
 from urllib.parse import quote, unquote_to_bytes, urlsplit
 
-_SAFE = "/?=&*$:@!,;+~'()-._"
-MAX_LINES = 50_000          # generous: RFC 9309 asks parsers to accept at least 500 KiB
-MAX_RULES_PER_GROUP = 5_000
+_SAFE = "/?=&:@!,;+~'()-._"
+_TOKEN = re.compile(r"[\w-]+|\*(?!\S)")
+_WHOLE_ADDRESS = re.compile(r"https?://[^/]*", re.I)
+_MISTYPED = {"useragent": "user-agent", "user agent": "user-agent",
+             **dict.fromkeys(("dissallow", "dissalow", "disalow", "diasllow", "disallaw"), "disallow")}
 
 
 def _norm(path: str) -> str:
@@ -25,9 +37,34 @@ def _norm(path: str) -> str:
     return quote(unquote_to_bytes(path), safe=_SAFE)
 
 
+def _pattern(value: str) -> str:
+    """A rule in the same spelling. Only what is written as `*`, or as `$` at its end, has a meaning of its own."""
+    value = value if value.startswith(("/", "*")) else "/" + value
+    end = value.endswith("$")
+    return "*".join(map(_norm, value[:-1 if end else None].split("*"))) + "$" * end
+
+
+def _as_served(path: str) -> str:
+    """The path in the reading of a server that decodes it first and then looks for the file: encoded slashes are
+    slashes, ".." goes up (also as Java servers have it, "..;x"), and an empty name is none."""
+    if "//" not in path and "/." not in path and "%5C" not in path:
+        return path
+    out: list = []
+    names = path.replace("%5C", "/").split("/")
+    for name in names:
+        bare = name.partition(";")[0]
+        if bare == "..":
+            del out[-1:]
+        elif bare not in ("", "."):
+            out.append(name)
+    return "/" + "/".join(out) + "/" * (bool(out) and bare in ("", ".", ".."))
+
+
 def product_token(user_agent: str) -> str:
     """`ww-scraper/0.3 (+https://...)` -> `ww-scraper`."""
-    return (user_agent or "").strip().split("/")[0].split(" ")[0].lower()
+    name = (user_agent or "").strip().lower()
+    token = _TOKEN.match(name)
+    return token[0] if token else name.split(" ")[0]
 
 
 def pattern_matches(pattern: str, path: str) -> bool:
@@ -57,12 +94,15 @@ class Group:
         self.agents: list = []
         self.rules: list = []       # (allow: bool, pattern: str)
         self.crawl_delay = None
+        self.usage: dict = {}       # signal name -> [(pattern or "", value)]
 
     def describe(self) -> dict:
         return {"userAgents": list(self.agents),
                 "allow": [p for a, p in self.rules if a],
                 "disallow": [p for a, p in self.rules if not a],
-                "crawlDelay": self.crawl_delay}
+                "crawlDelay": self.crawl_delay,
+                **({"usage": [{"signal": s, "path": p, "value": v} for s, rules in self.usage.items()
+                              for p, v in rules]} if self.usage else {})}
 
 
 class RobotsRules:
@@ -71,40 +111,41 @@ class RobotsRules:
     def __init__(self, text: str = ""):
         self.groups: dict = {}      # token -> Group (merged)
         self.sitemaps: list = []
+        self.licenses: list = []    # License: URLs (RSL); recorded, not evaluated
         self.ignored_lines = 0
-        self.parse(text.splitlines() if isinstance(text, str) else text)
+        self.parse(text.removeprefix("\ufeff").splitlines() if isinstance(text, str) else text)
 
     def parse(self, lines) -> None:
         current: list = []          # groups the following rules belong to
         seen_rule = False
-        for n, raw in enumerate(lines):
-            if n >= MAX_LINES:
-                break
+        for raw in lines:
             line = raw.split("#", 1)[0].strip()
-            if not line or ":" not in line:
+            if not line:
                 continue
-            key, value = line.split(":", 1)
+            key, colon, value = line.partition(":")
+            if not colon and len(words := line.split()) == 2:
+                key, value = words
             key, value = key.strip().lower(), value.strip()
+            key = _MISTYPED.get(key, key)
             if key == "user-agent":
                 if seen_rule:
                     current, seen_rule = [], False
-                token = value.lower()
-                if token:
-                    current.append(self.groups.setdefault(token, Group()))
-                    if token not in current[-1].agents:
-                        current[-1].agents.append(token)
+                if value:
+                    current.append(self.groups.setdefault(product_token(value), Group()))
+                    if value.lower() not in current[-1].agents:
+                        current[-1].agents.append(value.lower())
             elif key in ("allow", "disallow"):
                 seen_rule = True
                 if not current:
                     self.ignored_lines += 1     # a rule before any User-agent line
                     continue
+                if key == "disallow" and (address := _WHOLE_ADDRESS.match(value)):
+                    value = value[address.end():] or "/"
                 if value:
-                    pattern = _norm(value if value.startswith(("/", "*")) else "/" + value)
+                    rule = (key == "allow", _pattern(value))
                     for g in current:
-                        if len(g.rules) < MAX_RULES_PER_GROUP:
-                            g.rules.append((key == "allow", pattern))
+                        g.rules.append(rule)
             elif key == "crawl-delay":
-                seen_rule = True
                 try:
                     delay = float(value)
                 except ValueError:
@@ -112,6 +153,21 @@ class RobotsRules:
                 if delay >= 0 and delay == delay and delay != float("inf"):
                     for g in current:
                         g.crawl_delay = delay
+            elif key in ("content-usage", "content-signal"):
+                if not current:
+                    self.ignored_lines += 1
+                    continue
+                pattern = ""
+                if value.startswith("/"):           # an optional path, then the preference
+                    head = value.split(None, 1)
+                    pattern, value = _pattern(head[0]), head[1] if len(head) > 1 else ""
+                for g in current:
+                    rules = g.usage.setdefault(key, [])
+                    if value:
+                        rules.append((pattern, value))
+            elif key == "license":
+                if value and value not in self.licenses and len(self.licenses) < 10:
+                    self.licenses.append(value)
             elif key == "sitemap":
                 if value and value not in self.sitemaps and len(self.sitemaps) < 1000:
                     self.sitemaps.append(value)
@@ -137,6 +193,16 @@ class RobotsRules:
         token, group = self.group_for(user_agent)
         if group is None:
             return {"allowed": True, "group": None, "rule": "no-group", "pattern": ""}
+        said = self._said(token, group, path)
+        name, mark, query = path.partition("?")
+        served = _as_served(name) + mark + query
+        if said["allowed"] and served != path:
+            other = self._said(token, group, served)
+            return said if other["allowed"] else other
+        return said
+
+    @staticmethod
+    def _said(token: str, group: Group, path: str) -> dict:
         best = None                 # (length, allow, pattern)
         for allow, pattern in group.rules:
             if pattern_matches(pattern, path):

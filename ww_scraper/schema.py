@@ -16,15 +16,8 @@ from __future__ import annotations
 
 import re
 
-_JS_TYPES = {
-    "string": lambda v: isinstance(v, str),
-    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
-    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
-    "boolean": lambda v: isinstance(v, bool),
-    "array": lambda v: isinstance(v, list),
-    "object": lambda v: isinstance(v, dict),
-    "null": lambda v: v is None,
-}
+_KINDS = {bool: {"boolean"}, int: {"integer", "number"}, float: {"number"}, str: {"string"}, list: {"array"},
+          dict: {"object"}, type(None): {"null"}}
 MAX_ERRORS = 20
 
 
@@ -41,14 +34,21 @@ def check(schema: dict, value, path: str = "item") -> list:
     return errors
 
 
+def _kinds(value) -> set:
+    """What JSON Schema calls this value."""
+    return _KINDS.get(type(value)) or next((kinds for t, kinds in _KINDS.items() if isinstance(value, t)), set())
+
+
 def _check(schema, value, path, errors):
     if len(errors) >= MAX_ERRORS:
         return
     t = schema.get("type")
     if t:
-        types = t if isinstance(t, list) else [t]
-        if not any(_JS_TYPES.get(x, lambda v: False)(value) for x in types):
+        types = t if isinstance(t, list) else (t,)
+        if _kinds(value).isdisjoint(types):
             errors.append(f"{path}: expected {' or '.join(types)}")
+            return
+        if len(schema) == 1:                # nothing more is asked of most fields
             return
     if "enum" in schema and value not in schema["enum"]:
         errors.append(f"{path}: must be one of {', '.join(map(str, schema['enum']))}")
@@ -119,4 +119,24 @@ def check_record(kv_schema: dict, key: str, value, content_type: str) -> list:
     return errors
 
 
-STR_OR_NULL = {"type": ["string", "null"]}
+# --- short names for the schemas of items ---
+
+STR, INT, NUM, BOOL, OBJ = ({"type": kind} for kind in ("string", "integer", "number", "boolean", "object"))
+STR_OR_NULL, INT_OR_NULL, NUM_OR_NULL, BOOL_OR_NULL, OBJ_OR_NULL = (
+    {"type": [schema["type"], "null"]} for schema in (STR, INT, NUM, BOOL, OBJ))
+
+
+def many(schema: dict) -> dict:
+    return {"type": "array", "items": schema}
+
+
+def one_of(*values) -> dict:
+    return {"type": "string", "enum": list(values)}
+
+
+def shape(always: str = "", **fields) -> dict:
+    """An object with these fields; `always` names those that are never missing."""
+    return {"type": "object", "properties": fields, **({"required": always.split()} if always else {})}
+
+
+STRS = many(STR)

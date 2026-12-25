@@ -6,6 +6,7 @@ from .articles import Articles
 from .change_monitor import ChangeMonitor
 from .contact_details import ContactDetails
 from .events import Events
+from .extract_fields import ExtractFields
 from .feed_reader import FeedReader
 from .job_postings import JobPostings
 from .lead_list import LeadList
@@ -16,12 +17,14 @@ from .package_info import PackageInfo
 from .pipeline import Pipeline
 from .places import Places
 from .product_catalog import ProductCatalog
+from .read_page import ReadPage
 from .robots_audit import RobotsAudit
 from .screenshot import Screenshot
 from .security_headers import SecurityHeaders
 from .seo_audit import SeoAudit
 from .sitemap import Sitemap
 from .structured_data import StructuredData
+from .usage_rights import UsageRights
 from .website_content_crawler import WebsiteContentCrawler
 
 ACTORS = {a.name: a for a in (
@@ -29,6 +32,7 @@ ACTORS = {a.name: a for a in (
     LinkChecker(), MediaCollector(), RobotsAudit(), StructuredData(), ChangeMonitor(),
     FeedReader(), JobPostings(), Places(), ProductCatalog(), ContactDetails(), LeadList(),
     Pipeline(), Articles(), Events(), PackageInfo(), Screenshot(),
+    UsageRights(), ExtractFields(), ReadPage(),
 )}
 
 

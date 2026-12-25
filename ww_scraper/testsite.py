@@ -192,7 +192,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/blog/post-1": lambda: self._send(200, POST),
             "/noindex": lambda: self._send(200, NOINDEX),
             "/private/secret": lambda: self._send(200, "<p>secret</p>"),
-            "/robots.txt": lambda: self._send(200, ROBOTS.format(base=b), "text/plain"),
+            "/robots.txt": lambda: self._send(200, ROBOTS.format(base=b) + site.robots_extra, "text/plain"),
             "/sitemap_index.xml": lambda: self._send(200, SITEMAP_INDEX.format(base=b), "application/xml"),
             "/sitemap-pages.xml": lambda: self._send(200, SITEMAP_PAGES.format(base=b), "application/xml"),
             "/sitemap-blog.xml.gz": lambda: self._send(
@@ -220,6 +220,8 @@ class _Handler(BaseHTTPRequestHandler):
             "/big": lambda: self._send(200, "<p>" + "x" * 200_000 + "</p>"),
             "/flaky-500": lambda: self._flaky(500),
         }
+        if path.startswith("/signals/") or path == "/.well-known/tdmrep.json":
+            return self._signals(path)
         if path == "/slow-429":
             with site.lock:
                 site.counter[path] = site.counter.get(path, 0) + 1
@@ -233,6 +235,13 @@ class _Handler(BaseHTTPRequestHandler):
         if handler is None:
             return self._send(404, "<h1>Not found</h1>")
         handler()
+
+    def _signals(self, path):
+        """Pages that publish usage signals; the answers come from site.signals."""
+        body, headers, ctype = self.site.signals.get(path, (None, None, None))
+        if body is None:
+            return self._send(404, "<h1>Not found</h1>")
+        self._send(200, body, ctype or "text/html; charset=utf-8", headers)
 
     def _changing(self):
         site = self.site
@@ -278,6 +287,8 @@ class TestSite:
         self.counter: dict = {}
         self.changing = "1"      # body version of /changing, or "gone" for a 404
         self.cached = "1"        # body version of /cached (its ETag is "v<version>")
+        self.signals: dict = {}  # path -> (body, headers, content type) of /signals/* pages
+        self.robots_extra = ""   # appended to robots.txt
         self.conditional: list = []   # validators each /cached request carried
         self.lock = threading.Lock()
         site = self
@@ -302,6 +313,8 @@ class TestSite:
             self.counter.clear()
             self.changing = "1"
             self.cached = "1"
+            self.signals = {}
+            self.robots_extra = ""
             self.conditional.clear()
 
     def stop(self):

@@ -23,12 +23,14 @@ def ld(obj):
     ("1,299", 1299.0), ("1.299", 1.299), ("49,99 zł", 49.99), ("$49.99", 49.99), ("US$ 49.99", 49.99),
     ("€1.299,00", 1299.0), ("EUR 1 299,00", 1299.0), ("PLN 49.99", 49.99), ("49.99 USD", 49.99),
     ("-5,00", -5.0), (".99", 0.99), (12, 12.0), (12.5, 12.5),
+    ("19\u2079\u2079 zł", 19.99), ("$49\u2079\u2075", 49.95), ("19 €\u2079\u2079", 19.99), ("1 299\u2070\u2070 zł", 1299.0), ("1.299\u2070\u2070 €", 1299.0),
+    ("$20\u00b9", 20.0), ("19,99\u00b9", 19.99), ("19.99\u00b9\u00b2", 19.99),          # the numbers of notes
 ])
 def test_price_strings_in_local_formats(raw, want):
     assert _num(raw) == pytest.approx(want)
 
 
-@pytest.mark.parametrize("raw", ["", "free", "call us", "1,2,3.4.5", "..", "1.2.3", True, None, [], "1e400"])
+@pytest.mark.parametrize("raw", ["", "free", "call us", "1,2,3.4.5", "..", "1.2.3", True, None, [], "1e400", "19\u2079\u2079\u00b9"])
 def test_unreadable_prices_are_none(raw):
     assert _num(raw) is None
 
@@ -67,6 +69,15 @@ def test_raw_newline_inside_a_json_ld_string_still_parses():
     assert doc.jsonld_errors == 0
     [p] = products_on_page(doc, URL)
     assert p["name"] == "Lampa" and p["price"] == 5.0
+
+
+def test_a_product_with_very_many_variants_is_read():
+    group = {"@type": "ProductGroup", "name": "Shirt", "description": "A shirt. " * 100, "hasVariant": [
+        {"@type": "Product", "name": f"Shirt {i}", "sku": f"S-{i}", "description": "Soft cotton in this colour. " * 10,
+         "offers": {"@type": "Offer", "price": 10 + i, "priceCurrency": "EUR"}} for i in range(1200)]}
+    assert 400_000 < len(json.dumps(group)) < 2_000_000                     # up to 1.4 such a page gave nothing at all
+    got = products_on_page(page(ld(group)), URL)
+    assert (got[-1]["sku"], got[-1]["price"]) == (f"S-{len(got) - 1}", 10.0 + len(got) - 1) and len(got) >= 100
 
 
 def test_entities_in_json_ld_text_are_decoded():
@@ -116,6 +127,15 @@ def test_microdata_product():
     assert p["image"] == "https://shop.example/img/p.jpg"
 
 
+@pytest.mark.parametrize("html, price", [
+    ("19<sup>99</sup> zł", 19.99), ("<b>19</b><sup><small>99</small></sup>", 19.99), ("$20<sup>1</sup>", 20.0), ("19<sup>,99</sup>", 19.99)])
+def test_cents_above_the_line_do_not_make_a_price_a_hundred_times_higher(html, price):
+    doc = page(body='<div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Lamp<sup>TM</sup> 25 m<sup>2</sup></h1>'
+                    f'<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><span itemprop="price">{html}</span></div></div>')
+    [item] = products_on_page(doc, URL)
+    assert (item["name"], item["price"]) == ("Lamp\u2122 25 m\u00b2", price) and doc.headings["h1"] == ["Lamp\u2122 25 m\u00b2"]
+
+
 def test_microdata_content_attribute_wins_over_text():
     doc = page(body='<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">N</span>'
                     '<div itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
@@ -154,10 +174,9 @@ def test_open_graph_product_tags():
 
 
 def test_seo_audit_counts_microdata_as_structured_data():
-    from types import SimpleNamespace
-
     from ww_scraper.actors.seo_audit import audit_page
-    res = SimpleNamespace(url=URL, final_url=URL, status=200, redirects=[], headers={}, error=None)
+    from ww_scraper.crawler import FetchResult
+    res = FetchResult(url=URL, final_url=URL, status=200)
     codes = lambda doc: {i["code"] for i in audit_page(res, doc)["issues"]}  # noqa: E731
     assert "jsonld-missing" in codes(page(body="<p>plain</p>"))
     item = audit_page(res, page(body=MICRODATA))

@@ -1,19 +1,25 @@
 """sitemap: discover sitemaps (robots.txt Sitemap: lines, then /sitemap.xml), follow
 sitemap indexes, and output every listed URL with lastmod/changefreq/priority.
-Supports XML, gzip-compressed XML and plain-text sitemaps. No XML parser is used and
-documents with DOCTYPE/ENTITY declarations are refused (no XXE, no entity expansion)."""
+Supports XML, gzip-compressed XML and plain-text sitemaps, in any encoding a page may have
+(see ww_scraper/flatxml.py for how they are read)."""
 from __future__ import annotations
 
 import collections
-import re
 import zlib
 
 from ..actor import MIN_INTERVAL, REDACT, START_URLS, Actor
+from ..address import absolute
 from ..compliance import origin_of
+from ..crawler import decode_body
+from ..flatxml import FlatXMLError, read_records
+from ..schema import STR, STR_OR_NULL, shape
 
 SITEMAP_TYPES = ("application/xml", "text/xml", "application/x-gzip", "application/gzip",
                  "application/octet-stream", "text/plain", "application/rss+xml")
 MAX_UNCOMPRESSED = 50 * 1024 * 1024  # sitemap protocol limit
+GZIP = b"\x1f\x8b"
+_PIECE = 16 * 1024          # of a compressed file: what is lost before a damaged place
+_MOST_MEMBERS = 10_000
 
 
 # limits are per origin; this caps a whole run (100 start URLs x maxUrls could be 100M rows)
@@ -24,133 +30,63 @@ class SitemapError(ValueError):
     pass
 
 
-def _gunzip(data: bytes) -> bytes:
+def _gunzip(data: bytes, notes: list) -> bytes:
+    """All members of a gzip file; of a damaged one, what comes before the damage."""
+    out, size, at, members = [], 0, 0, 1
     d = zlib.decompressobj(16 + zlib.MAX_WBITS)
-    out = d.decompress(data, MAX_UNCOMPRESSED)
-    if d.unconsumed_tail:
-        raise SitemapError("decompressed sitemap exceeds 50 MB")
-    return out
+    try:
+        while at < len(data):
+            piece = d.decompress(data[at:at + _PIECE])
+            at += _PIECE
+            out.append(piece)
+            size += len(piece)
+            if size > MAX_UNCOMPRESSED:
+                raise SitemapError("decompressed sitemap exceeds 50 MB")
+            if d.eof:
+                at = min(at, len(data)) - len(d.unused_data)
+                members += 1
+                if data[at:at + 2] != GZIP:         # padding
+                    return b"".join(out)
+                if members > _MOST_MEMBERS:
+                    raise SitemapError("too many parts in the compressed file")
+                d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        notes.append("the compressed file breaks off")
+    except zlib.error:
+        notes.append("the compressed file is damaged")
+    return b"".join(out)
 
 
-_ENTITIES = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
-_ENT_RE = re.compile(r"&(#x[0-9a-fA-F]{1,6}|#[0-9]{1,7}|amp|lt|gt|quot|apos);")
-_FIELDS = ("loc", "lastmod", "changefreq", "priority")
-
-
-def _unescape(s: str) -> str:
-    def sub(m):
-        e = m.group(1)
-        try:
-            if e.startswith("#x"):
-                return chr(int(e[2:], 16))
-            if e.startswith("#"):
-                return chr(int(e[1:]))
-        except (ValueError, OverflowError):
-            return ""
-        return _ENTITIES[e]
-    return _ENT_RE.sub(sub, s)
-
-
-def _tokens(xml: str):
-    """Single forward pass over tag boundaries with str.find (no backtracking regex):
-    yields ('text'|'cdata'|'tag', value). Linear in the document size."""
-    i, n = 0, len(xml)
-    while i < n:
-        lt = xml.find("<", i)
-        if lt < 0:
-            yield "text", xml[i:]
-            return
-        if lt > i:
-            yield "text", xml[i:lt]
-        if xml.startswith("<![CDATA[", lt):
-            end = xml.find("]]>", lt + 9)
-            if end < 0:
-                return
-            yield "cdata", xml[lt + 9:end]
-            i = end + 3
-            continue
-        if xml.startswith("<!--", lt):
-            end = xml.find("-->", lt + 4)
-            if end < 0:
-                return
-            i = end + 3
-            continue
-        gt = xml.find(">", lt + 1)
-        if gt < 0:
-            return
-        yield "tag", xml[lt + 1:gt]
-        i = gt + 1
-
-
-def parse_sitemap(data: bytes):
+def parse_sitemap(data: bytes, content_type: str = "", notes: list = None):
     """Return (kind, entries): kind 'index' -> list of sitemap URLs,
     kind 'urlset' -> list of dicts {url, lastmod, changefreq, priority}.
-
-    A deliberately small, non-validating reader for the fixed sitemap vocabulary: no
-    XML parser, no DTD processing (XXE and entity expansion cannot happen), and a
-    single linear pass, so hostile input cannot cause super-linear work. Documents
-    with DOCTYPE/ENTITY declarations are refused outright."""
-    if data[:2] == b"\x1f\x8b":
-        data = _gunzip(data)
+    content_type: the header it came with, for the encoding. notes: a list that is told what is
+    missing, when the file is damaged or breaks off or an entry has no address."""
+    notes = [] if notes is None else notes
+    if data[:2] == GZIP:
+        data = _gunzip(data, notes)
     if len(data) > MAX_UNCOMPRESSED:
         raise SitemapError("sitemap exceeds 50 MB")
-    head = data[:2048].lstrip(b"\xef\xbb\xbf \t\r\n")
-    if not head.startswith(b"<"):
-        urls = [ln.strip() for ln in data.decode("utf-8", "replace").splitlines()]
-        return "urlset", [{"url": u} for u in urls if u.startswith(("http://", "https://"))]
-    upper = data.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
-        raise SitemapError("DOCTYPE/ENTITY declarations are not allowed")
-    kind = None
-    entries = []
-    entry = None      # dict while inside <url>/<sitemap>
-    field = None      # current field name inside the entry
-    buf: list = []
-    for typ, val in _tokens(data.decode("utf-8", "replace")):
-        if typ != "tag":
-            if field is not None:
-                buf.append(val if typ == "cdata" else _unescape(val))
-            continue
-        if not val or val[0] in "?!":
-            continue
-        closing = val.startswith("/")
-        body = val[1:] if closing else val
-        parts = body.split(None, 1)
-        if not parts:
-            continue
-        name = parts[0].rstrip("/").rsplit(":", 1)[-1].lower()
-        selfclose = body.endswith("/")
-        if kind is None:
-            if name in ("urlset", "sitemapindex") and not closing:
-                kind = "index" if name == "sitemapindex" else "urlset"
-                continue
-            if not closing:
-                raise SitemapError(f"not a sitemap (root element <{name}>)")
-            continue
-        item_tag = "sitemap" if kind == "index" else "url"
-        if name == item_tag:
-            if closing:
-                if entry and entry.get("loc"):
-                    entries.append(entry)
-                entry, field = None, None
-            elif not selfclose:
-                entry, field, buf = {}, None, []
-            continue
-        if entry is None or name not in _FIELDS:
-            continue
-        if closing:
-            if field == name:
-                entry[name] = "".join(buf).strip()
-            field = None
-        elif not selfclose:
-            field, buf = name, []
-    if kind is None:
-        raise SitemapError("not a sitemap (no <urlset> or <sitemapindex>)")
-    if kind == "index":
-        return "index", [e["loc"] for e in entries]
-    return "urlset", [{"url": e["loc"], "lastmod": e.get("lastmod") or None,
-                       "changefreq": e.get("changefreq") or None,
-                       "priority": e.get("priority") or None} for e in entries]
+    text = decode_body(data, content_type).lstrip("\ufeff \t\r\n")
+    if not text.startswith("<"):
+        urls = [ln.strip() for ln in text.splitlines()]
+        urls = [u for u in urls if u.startswith(("http://", "https://"))]
+        if not urls:
+            raise SitemapError("not a sitemap (neither XML nor a list of addresses)" if text else "the file is empty")
+        return "urlset", [{"url": u} for u in urls]
+    try:
+        doc = read_records(text, {"urlset": "url", "sitemapindex": "sitemap"}, ("loc", "lastmod", "changefreq", "priority"))
+    except FlatXMLError as e:
+        raise SitemapError(str(e) if "DOCTYPE" in str(e) else f"not a sitemap ({e})") from None
+    if not doc.whole and not notes:
+        notes.append("it breaks off before its end")
+    entries = [(e.get("loc", "").strip(), e) for e in doc.items]
+    nameless = sum(1 for loc, _ in entries if not loc)
+    if nameless:
+        notes.append(f"{nameless} entries without an address")
+    if doc.root == "sitemapindex":
+        return "index", [loc for loc, _ in entries if loc]
+    return "urlset", [{"url": loc, **{k: e.get(k, "").strip() or None for k in ("lastmod", "changefreq", "priority")}}
+                      for loc, e in entries if loc]
 
 
 class Sitemap(Actor):
@@ -171,65 +107,86 @@ class Sitemap(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "url sitemap origin", url=STR, sitemap=STR, origin=STR, lastmod=STR_OR_NULL, changefreq=STR_OR_NULL,
+        priority=STR_OR_NULL)}
+
     def run(self, ctx):
         inp = ctx.input
         crawler = ctx.crawler(max_bytes=MAX_UNCOMPRESSED)
-        summary = {}
-        # both limits apply per origin: one site with 300,000 URLs must not leave the
-        # sites after it looking as if they had no sitemap
-        run_total = 0
-        for origin in dict.fromkeys(origin_of(u) for u in inp["startUrls"]):
-            total = 0
-            fetched = 0
-            skipped = 0                       # sitemaps or URLs left out by a limit
-            entry = crawler.robots.get(origin + "/")
-            todo = collections.deque(entry.sitemaps or [])
-            todo.append(origin + "/sitemap.xml")
-            seen, found, count, seen_urls = set(), [], 0, set()
-            while todo and fetched < inp["maxSitemaps"] and total < inp["maxUrls"]:
-                ctx.check_abort()
-                sm = todo.popleft()
-                if sm in seen:
+        summary = {note.pop("origin"): note for note in ctx.notes()}
+        try:
+            # both limits apply per origin: one site with 300,000 URLs must not leave the
+            # sites after it looking as if they had no sitemap
+            for origin in ctx.pending(origin_of(u) for u in inp["startUrls"]):
+                self._site(ctx, crawler, origin, RUN_URL_CAP - sum(s["urls"] for s in summary.values()), summary)
+                ctx.note(dict(summary[origin], origin=origin))
+        finally:
+            ctx.set_value("OUTPUT", summary)
+        says = []
+        for what, sites in (
+                ("maxSitemaps or maxUrls reached, the list is incomplete", [o for o, s in summary.items() if s["truncated"]]),
+                ("no sitemap", [o for o, s in summary.items() if not s["sitemaps"]])):
+            if sites:
+                more = f" and {len(sites) - 3} more" if len(sites) > 3 else ""
+                says.append(f"{what}: {', '.join(sites[:3])}{more}")
+        if says:
+            ctx.set_status_message("; ".join(says))
+
+    @staticmethod
+    def _site(ctx, crawler, origin, room, summary) -> None:
+        inp, total = ctx.input, 0
+        fetched = skipped = 0                 # skipped: sitemaps or URLs left out by a limit
+        entry = crawler.robots.get(origin + "/")
+        named = [u for u in (absolute(origin + "/robots.txt", u) for u in entry.sitemaps) if u]
+        todo = collections.deque([*named, origin + "/sitemap.xml"])
+        seen, seen_urls = set(), set()
+        # until the site is done, the summary says that something is missing
+        found = summary[origin] = {"robotsSitemaps": entry.sitemaps, "sitemaps": [], "urls": 0, "truncated": True}
+        while todo and fetched < inp["maxSitemaps"] and not skipped:
+            ctx.check_abort()
+            sm = todo.popleft()
+            if sm in seen:
+                continue
+            seen.add(sm)
+            res = crawler.fetch(sm, accept_types=SITEMAP_TYPES)
+            fetched += 1
+            if not res.ok:
+                if res.status != 404 or sm in named:        # /sitemap.xml is a guess, robots.txt gives its word
+                    ctx.record_failure(sm, res.failure)
+                continue
+            notes: list = []
+            try:
+                kind, entries = parse_sitemap(res.body, res.headers.get("content-type", ""), notes)
+            except SitemapError as e:
+                ctx.record_failure(sm, str(e))
+                continue
+            if notes:
+                ctx.record_failure(sm, "read in part: " + ", ".join(notes))
+            found["sitemaps"].append({"url": sm, "kind": kind, "entries": len(entries)})
+            if kind == "index":
+                # the queue never grows past what maxSitemaps can still fetch: a hostile
+                # index with a million entries must not fill memory
+                free = max(0, inp["maxSitemaps"] - fetched - len(todo))
+                new = [u for u in (absolute(sm, e) for e in entries) if u and u not in seen]
+                skipped += max(0, len(new) - free)
+                todo.extend(new[:free])
+                continue
+            batch = []
+            for e in entries:
+                url = absolute(sm, e["url"])
+                if not url or url in seen_urls:
                     continue
-                seen.add(sm)
-                res = crawler.fetch(sm, accept_types=SITEMAP_TYPES)
-                fetched += 1
-                if not res.ok:
-                    if res.status != 404:
-                        ctx.record_failure(sm, res.error or f"HTTP {res.status}")
-                    continue
-                try:
-                    kind, entries = parse_sitemap(res.body)
-                except SitemapError as e:
-                    ctx.record_failure(sm, str(e))
-                    continue
-                found.append({"url": sm, "kind": kind, "entries": len(entries)})
-                if kind == "index":
-                    # the queue never grows past what maxSitemaps can still fetch: a hostile
-                    # index with a million entries must not fill memory
-                    room = max(0, inp["maxSitemaps"] - fetched - len(todo))
-                    new = [e for e in entries if e not in seen]
-                    skipped += max(0, len(new) - room)
-                    todo.extend(new[:room])
-                    continue
-                batch = []
-                for i, e in enumerate(entries):
-                    if total >= inp["maxUrls"] or run_total >= RUN_URL_CAP:
-                        skipped += len(entries) - i
-                        break
-                    if e["url"] in seen_urls:
-                        continue
-                    seen_urls.add(e["url"])
-                    batch.append(dict(e, sitemap=sm, origin=origin))
-                    total += 1
-                    run_total += 1
-                count += len(batch)
-                ctx.push_data(batch)
-            skipped += len(set(todo) - seen)  # queued sitemaps never fetched
-            truncated = skipped > 0
-            if truncated:
-                ctx.log.warning(f"{origin}: stopped at maxSitemaps={inp['maxSitemaps']} / "
-                                f"maxUrls={inp['maxUrls']}; the sitemap list is incomplete")
-            summary[origin] = {"robotsSitemaps": entry.sitemaps, "sitemaps": found, "urls": count,
-                               "truncated": truncated}
-        ctx.set_value("OUTPUT", summary)
+                seen_urls.add(url)
+                if total >= min(inp["maxUrls"], room):
+                    skipped += 1
+                    break
+                batch.append(dict(e, url=url, sitemap=sm, origin=origin))
+                total += 1
+            ctx.push_data(batch)
+            found["urls"] = total
+        skipped += len(set(todo) - seen)      # queued sitemaps never fetched
+        found["truncated"] = skipped > 0
+        if skipped:
+            ctx.log.warning(f"{origin}: stopped at maxSitemaps={inp['maxSitemaps']} / "
+                            f"maxUrls={inp['maxUrls']}; the sitemap list is incomplete")

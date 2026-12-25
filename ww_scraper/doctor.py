@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 from . import __version__
+from .storage import ANOTHER_DIR
 
 GIB = 1024 ** 3
 LOW_DISK = 1 * GIB
@@ -42,7 +43,7 @@ def _version(dist: str) -> str:
 
 # "user:password@" anywhere in a reported value (a proxy or webhook URL, a path someone
 # pasted one into); "mailto:me@" is an address, not a credential
-_USERINFO = re.compile(r"([^\s/@:]+):([^\s/@]+)@")
+_USERINFO = re.compile(r"(?<![^\s/@])([^\s/@:]+):([^\s/@]+)@")
 
 
 def _hide_userinfo(s: str) -> str:
@@ -93,6 +94,19 @@ def check_packages():
     return _result("packages", "ok", ", ".join(found))
 
 
+def check_certificates():
+    import ssl
+
+    from requests.certs import where
+    try:
+        n = len(ssl.create_default_context(cafile=where()).get_ca_certs())
+    except (OSError, ImportError) as e:
+        return _result("certificates", "fail", "the list of certificates this computer trusts cannot be read "
+                       f"({getattr(e, 'strerror', None) or type(e).__name__}): no https page can be",
+                       "reinstall: pip install --force-reinstall certifi")
+    return _result("certificates", "ok", f"trusted certificate authorities: {n}, from certifi {_version('certifi')}")
+
+
 def check_storage(storage_dir):
     path = Path(storage_dir if storage_dir is not None
                 else os.environ.get("WW_SCRAPER_STORAGE_DIR", "storage")).expanduser()
@@ -112,7 +126,7 @@ def check_storage(storage_dir):
     except OSError as e:
         where = shown if probe_dir == path else f"{probe_dir} (parent of {shown})"
         return _result("storage", "fail", f"{where}: not writable ({e.strerror or e})",
-                       "pass --storage DIR or set WW_SCRAPER_STORAGE_DIR to a directory you can write")
+                       f"name one you can write {ANOTHER_DIR}")
     free = shutil.disk_usage(probe_dir).free
     detail = f"{shown}: writable, {free / GIB:.1f} GiB free" + (f", {note}" if note else "")
     if free < LOW_DISK:
@@ -206,16 +220,16 @@ def check_webhooks():
 
 
 def run_checks(storage_dir=None, browser_timeout: float = 15.0) -> list:
-    return [check_python(), check_packages(), check_storage(storage_dir), check_browser(browser_timeout),
+    return [check_python(), check_packages(), check_certificates(), check_storage(storage_dir), check_browser(browser_timeout),
             check_osm(), check_user_agent(), check_proxy(), check_api_token(), check_webhooks()]
 
 
 def render_text(results) -> str:
     lines = []
     for r in results:
-        lines.append(f"{r['status']:5s} {r['name']:11s} {r['detail']}")
+        lines.append(f"{r['status']:5s} {r['name']:12s} {r['detail']}")
         if r["hint"]:
-            lines.append(f"{'':17s} {r['hint']}")
+            lines.append(f"{'':18s} {r['hint']}")
     fails = sum(r["status"] == "fail" for r in results)
     warns = sum(r["status"] == "warn" for r in results)
     if fails:

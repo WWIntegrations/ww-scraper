@@ -4,6 +4,9 @@
                "fieldFillRate": {"email": 0.5, "address.city": 0.9},
                "statuses": ["SUCCEEDED"], "maxDurationSecs": 600}
 
+Failures are the entries of FAILED_REQUESTS, those of the runs an actor started included (pipeline,
+lead-list); maxFailedRatio is their share of all addresses that were asked for.
+
 The result is written to the run record as `checks` ({"passed", "results"}); the CLI exits
 with code 3 when a check failed, and webhooks get ACTOR.RUN.CHECKS_FAILED. A run whose items
 suddenly drop to zero, or whose e-mail column empties, raises an alert instead of passing
@@ -71,11 +74,12 @@ def evaluate(checks: dict, record: dict, items) -> dict:
         add("minItems", checks["minItems"], count, count >= checks["minItems"])
     if "maxItems" in checks:
         add("maxItems", checks["maxItems"], count, count <= checks["maxItems"])
-    failed = stats.get("failed", 0)
+    failed = stats.get("failed", 0) + stats.get("calledFailed", 0)
     if "maxFailed" in checks:
         add("maxFailed", checks["maxFailed"], failed, failed <= checks["maxFailed"])
     if "maxFailedRatio" in checks:
-        tried = max(1, stats.get("pages", 0) + failed)
+        # a record of a version before 2.0 has no count of the addresses
+        tried = max(1, failed, stats.get("addresses", stats.get("pages", 0) + failed) + stats.get("calledAddresses", 0))
         ratio = round(failed / tried, 4)
         add("maxFailedRatio", checks["maxFailedRatio"], ratio, ratio <= checks["maxFailedRatio"])
     if "maxDurationSecs" in checks:

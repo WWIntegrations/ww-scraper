@@ -18,6 +18,10 @@ RUN_OPTS = [_p("timeout", typ="number", desc="seconds; the run ends TIMED-OUT af
             _p("dataset", desc="also append the items to this named dataset"),
             _p("maxItems", typ="integer"), _p("maxRequests", typ="integer"), _p("maxBytes", typ="integer"),
             _p("checks", desc='JSON object of post-run checks, e.g. {"minItems": 1}'),
+            _p("purpose", desc="search, ai-input, ai-train or tdm: leave out pages whose usage signals rule it out"),
+            _p("requireSignal", typ="boolean", desc="with purpose: also leave out pages with no permitting signal"),
+            _p("archive", typ="boolean", desc="keep the pages as served (WARC) for replay and verify"),
+            _p("archiveMaxMb", typ="integer", desc="with archive: stop adding to it at this size (default 1024)"),
             _p("waitForFinish", typ="number", desc="wait up to this many seconds (max 300)"),
             _p("webhooks", desc="base64 JSON list of {requestUrl, eventTypes}")]
 VIEW = [_p("format", desc="json, jsonl, csv, xlsx, xml, html, rss, chunks"),
@@ -33,7 +37,8 @@ JSON_BODY = {"content": {"application/json": {"schema": {"type": "object"}}}}
 def _op(summary, params=(), body=None, ok="200"):
     op = {"summary": summary, "parameters": list(params),
           "responses": {ok: {"description": "OK"}, "401": {"description": "missing or invalid token"},
-                        "404": {"description": "not found"}}}
+                        "404": {"description": "not found"},
+                        "500": {"description": "the storage directory refuses, or an error nobody expected"}}}
     if body:
         op["requestBody"] = body
     return op

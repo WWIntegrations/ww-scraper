@@ -94,6 +94,7 @@ class Site:
 
             def do_GET(self):
                 with site.lock:
+                    site.agent = self.headers.get("User-Agent") or ""
                     site.inflight += 1
                     site.peak = max(site.peak, site.inflight)
                     site.log.append((time.monotonic(), self.command, self.path))
@@ -145,6 +146,7 @@ class Site:
         with self.lock:
             self.log = []
             self.served = []
+            self.agent = ""                 # what the last request called itself
             self.inflight = 0
             self.peak = 0
 

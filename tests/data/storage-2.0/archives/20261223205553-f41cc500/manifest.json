@@ -1,0 +1,56 @@
+{
+ "manifest": 1,
+ "runId": "20261223205553-f41cc500",
+ "actId": "website-content-crawler",
+ "actVersion": "2.0.0",
+ "software": "ww-scraper/2.0.0",
+ "status": "SUCCEEDED",
+ "startedAt": "2026-12-23T20:55:53.043Z",
+ "finishedAt": "2026-12-23T20:55:53.052Z",
+ "options": {
+  "archive": true
+ },
+ "archive": {
+  "records": 7,
+  "bytes": 2944,
+  "complete": true
+ },
+ "files": [
+  {
+   "path": "archives/20261223205553-f41cc500/run.warc.gz",
+   "bytes": 2944,
+   "sha256": "be22091ea7c65b5d4994fb9eee5656556e7d4be67afdadf8f67dc0f96a9ca3e6"
+  },
+  {
+   "path": "archives/20261223205553-f41cc500/index.jsonl",
+   "bytes": 1538,
+   "sha256": "543188c33a2b5bbdea7289fdc498543091e4702851b600da1e7eb11f2b3ff088"
+  },
+  {
+   "path": "datasets/20261223205553-f41cc500/items.jsonl",
+   "bytes": 2014,
+   "sha256": "141256f89973466c3556260f8a1402e3e0214c90bfef2659203d68b796d3ae21"
+  },
+  {
+   "path": "key_value_stores/20261223205553-f41cc500/.meta/FAILED_REQUESTS.json",
+   "bytes": 62,
+   "sha256": "d70afb47bfd8a6995fbb3087a23ae03a2d72a85af5ae602da8a52242297a0335"
+  },
+  {
+   "path": "key_value_stores/20261223205553-f41cc500/.meta/INPUT.json",
+   "bytes": 63,
+   "sha256": "890af1215f40fa98d0691138389c4f893a44992e959bca66fcce0f89a7802245"
+  },
+  {
+   "path": "key_value_stores/20261223205553-f41cc500/FAILED_REQUESTS",
+   "bytes": 78,
+   "sha256": "7e3593e664828528a1ee07e9e2dca1e59ba86c0be011643e493415e7cf1b1690"
+  },
+  {
+   "path": "key_value_stores/20261223205553-f41cc500/INPUT",
+   "bytes": 423,
+   "sha256": "1e94738297d6b1db0c083a63951f7a5d71b029b8644bde32ebb462d79e1b7fc6"
+  }
+ ],
+ "root": "3505744d527e9b93bb5c902f4edf11a642cc6ba2d602f596197a8be30e6d3c11"
+}

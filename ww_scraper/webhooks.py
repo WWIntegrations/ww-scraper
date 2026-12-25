@@ -14,15 +14,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import os
 import time
-from urllib.parse import urlparse
 
 import requests
+from urllib3.util import Timeout
 
-from .compliance import (USER_AGENT, SSRFBlocked, check_target, host_allowed,
-                         is_loopback_host, pin_session)
+from . import jsontext
+from .address import absolute, split
+from .compliance import USER_AGENT, PinnedSession, SSRFBlocked, check_target, host_allowed, is_loopback_host
 
 EVENTS = {"SUCCEEDED": "ACTOR.RUN.SUCCEEDED", "FAILED": "ACTOR.RUN.FAILED",
           "ABORTED": "ACTOR.RUN.ABORTED", "TIMED-OUT": "ACTOR.RUN.TIMED_OUT"}
@@ -54,8 +54,9 @@ def config_from_env():
 
 def send(url, payload, *, secret, allow_hosts, allow_loopback=False, timeout=10, session=None):
     """POST payload; returns (ok: bool, info: str). Never raises for network errors."""
-    p = urlparse(url)
-    host = (p.hostname or "").lower()
+    url = absolute("", url)
+    p = split(url)
+    host = p.hostname or ""
     if not secret:
         return False, "refused: WW_SCRAPER_WEBHOOK_SECRET is not set"
     if not allow_hosts or not host_allowed(host, allow_hosts):
@@ -66,13 +67,15 @@ def send(url, payload, *, secret, allow_hosts, allow_loopback=False, timeout=10,
     reason = check_target(url, allow_loopback)
     if reason:
         return False, f"refused: {reason}"
-    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    body = jsontext.encode(payload, separators=(",", ":"))
     ts = str(int(time.time()))
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT,
                "X-WW-Scraper-Timestamp": ts, "X-WW-Scraper-Signature": sign(secret, ts, body)}
-    sess = session or pin_session(requests.Session(), allow_loopback)
+    sess = session or PinnedSession(allow_loopback)
     try:
-        r = sess.post(url, data=body, headers=headers, timeout=timeout, allow_redirects=False)
+        r = sess.post(url, data=body, headers=headers, timeout=Timeout(3 * timeout, timeout, timeout),
+                      allow_redirects=False, stream=True)        # the status is the answer
+        r.close()
     except SSRFBlocked as e:
         return False, f"refused: {e}"
     except requests.RequestException as e:
@@ -109,13 +112,8 @@ def dispatch(record, webhooks, *, allow_loopback=False, allow_hosts=None, secret
         types = wh.get("eventTypes") or [*EVENTS.values(), CHECKS_FAILED]
         if event not in types:
             continue
-        try:
-            ok, info = send(url, payload, secret=secret, allow_hosts=allow_hosts,
-                            allow_loopback=allow_loopback)
-            host = urlparse(url).hostname
-        except ValueError:                    # "http://[::1" and other unparsable URLs
-            ok, info, host = False, "refused: invalid URL", None
-        lines.append(f"webhook {event} -> {host}: {info}")
+        _, info = send(url, payload, secret=secret, allow_hosts=allow_hosts, allow_loopback=allow_loopback)
+        lines.append(f"webhook {event} -> {split(absolute('', url)).hostname}: {info}")
     return lines
 
 

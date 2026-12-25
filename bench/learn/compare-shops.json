@@ -1,0 +1,318 @@
+{
+ "date": "2026-12-24",
+ "versions": {
+  "autoscraper": "1.1.14",
+  "scrapling": "0.5.4",
+  "beautifulsoup4": "4.11.2"
+ },
+ "tools": {
+  "ww-scraper": {
+   "shops": {
+    "www.allbirds.com": {
+     "values": 24,
+     "right": 24,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.deathwishcoffee.com": {
+     "values": 24,
+     "right": 24,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.brooklinen.com": {
+     "values": 20,
+     "right": 0,
+     "wrong": 0,
+     "missing": 20,
+     "refused": "price: the value '41.4'"
+    },
+    "kith.com": {
+     "values": 8,
+     "right": 8,
+     "wrong": 0,
+     "missing": 0
+    },
+    "colourpop.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.taylorstitch.com": {
+     "values": 4,
+     "right": 4,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.hauslabs.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.rothys.com": {
+     "values": 12,
+     "right": 12,
+     "wrong": 0,
+     "missing": 0
+    },
+    "magicspoon.com": {
+     "values": 20,
+     "right": 19,
+     "wrong": 0,
+     "missing": 1
+    },
+    "www.manduka.com": {
+     "values": 4,
+     "right": 4,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.huel.com": {
+     "values": 4,
+     "right": 0,
+     "wrong": 0,
+     "missing": 4,
+     "refused": "price: the value '22'"
+    }
+   },
+   "total": {
+    "values": 124,
+    "right": 99,
+    "wrong": 0,
+    "missing": 25
+   }
+  },
+  "ww-scraper, minSignals 2": {
+   "shops": {
+    "www.allbirds.com": {
+     "values": 24,
+     "right": 17,
+     "wrong": 0,
+     "missing": 7
+    },
+    "www.deathwishcoffee.com": {
+     "values": 24,
+     "right": 24,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.brooklinen.com": {
+     "values": 20,
+     "right": 0,
+     "wrong": 0,
+     "missing": 20,
+     "refused": "price: the value '41.4'"
+    },
+    "kith.com": {
+     "values": 8,
+     "right": 8,
+     "wrong": 0,
+     "missing": 0
+    },
+    "colourpop.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.taylorstitch.com": {
+     "values": 4,
+     "right": 3,
+     "wrong": 0,
+     "missing": 1
+    },
+    "www.hauslabs.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.rothys.com": {
+     "values": 12,
+     "right": 6,
+     "wrong": 0,
+     "missing": 6
+    },
+    "magicspoon.com": {
+     "values": 20,
+     "right": 6,
+     "wrong": 0,
+     "missing": 14
+    },
+    "www.manduka.com": {
+     "values": 4,
+     "right": 3,
+     "wrong": 0,
+     "missing": 1
+    },
+    "www.huel.com": {
+     "values": 4,
+     "right": 0,
+     "wrong": 0,
+     "missing": 4,
+     "refused": "price: the value '22'"
+    }
+   },
+   "total": {
+    "values": 124,
+    "right": 71,
+    "wrong": 0,
+    "missing": 53
+   }
+  },
+  "AutoScraper, first value": {
+   "shops": {
+    "www.allbirds.com": {
+     "values": 24,
+     "right": 17,
+     "wrong": 7,
+     "missing": 0
+    },
+    "www.deathwishcoffee.com": {
+     "values": 24,
+     "right": 24,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.brooklinen.com": {
+     "values": 20,
+     "right": 10,
+     "wrong": 0,
+     "missing": 10
+    },
+    "kith.com": {
+     "values": 8,
+     "right": 8,
+     "wrong": 0,
+     "missing": 0
+    },
+    "colourpop.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.taylorstitch.com": {
+     "values": 4,
+     "right": 4,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.hauslabs.com": {
+     "values": 2,
+     "right": 2,
+     "wrong": 0,
+     "missing": 0
+    },
+    "www.rothys.com": {
+     "values": 12,
+     "right": 12,
+     "wrong": 0,
+     "missing": 0
+    },
+    "magicspoon.com": {
+     "values": 20,
+     "right": 9,
+     "wrong": 1,
+     "missing": 10
+    },
+    "www.manduka.com": {
+     "values": 4,
+     "right": 3,
+     "wrong": 1,
+     "missing": 0
+    },
+    "www.huel.com": {
+     "values": 4,
+     "right": 2,
+     "wrong": 0,
+     "missing": 2
+    }
+   },
+   "total": {
+    "values": 124,
+    "right": 93,
+    "wrong": 9,
+    "missing": 22
+   }
+  },
+  "AutoScraper, only if one": {
+   "shops": {
+    "www.allbirds.com": {
+     "values": 24,
+     "right": 17,
+     "wrong": 7,
+     "missing": 0
+    },
+    "www.deathwishcoffee.com": {
+     "values": 24,
+     "right": 0,
+     "wrong": 0,
+     "missing": 24
+    },
+    "www.brooklinen.com": {
+     "values": 20,
+     "right": 10,
+     "wrong": 0,
+     "missing": 10
+    },
+    "kith.com": {
+     "values": 8,
+     "right": 8,
+     "wrong": 0,
+     "missing": 0
+    },
+    "colourpop.com": {
+     "values": 2,
+     "right": 0,
+     "wrong": 0,
+     "missing": 2
+    },
+    "www.taylorstitch.com": {
+     "values": 4,
+     "right": 2,
+     "wrong": 0,
+     "missing": 2
+    },
+    "www.hauslabs.com": {
+     "values": 2,
+     "right": 0,
+     "wrong": 0,
+     "missing": 2
+    },
+    "www.rothys.com": {
+     "values": 12,
+     "right": 12,
+     "wrong": 0,
+     "missing": 0
+    },
+    "magicspoon.com": {
+     "values": 20,
+     "right": 6,
+     "wrong": 0,
+     "missing": 14
+    },
+    "www.manduka.com": {
+     "values": 4,
+     "right": 3,
+     "wrong": 0,
+     "missing": 1
+    },
+    "www.huel.com": {
+     "values": 4,
+     "right": 2,
+     "wrong": 0,
+     "missing": 2
+    }
+   },
+   "total": {
+    "values": 124,
+    "right": 60,
+    "wrong": 7,
+    "missing": 57
+   }
+  }
+ }
+}

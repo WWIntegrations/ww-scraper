@@ -8,10 +8,13 @@ against the actor's schema when the task is saved and again when it runs.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 
-from .actor import InputError, _now, fill_secrets, get_actor, run_actor, secret_fields, split_options, validate_input
-from .storage import Storage, StorageError, atomic_write, check_name
+from . import jsontext
+from .actor import (RUN_OPTIONS_SCHEMA, InputError, _now, fill_secrets, get_actor, run_actor, secret_fields,
+                    split_options, validate_input)
+from .storage import Storage, StorageError, atomic_write, check_name, inside
 
 
 class TaskError(ValueError):
@@ -23,10 +26,11 @@ def _path(storage: Storage, name: str):
         check_name(name)
     except StorageError as e:
         raise TaskError(str(e).replace("storage name", "task name")) from None
-    return storage.root / "tasks" / f"{name}.json"
+    return inside(storage.root, "tasks", f"{name}.json")
 
 
-def _check(actor, data, options, lang=None):
+def check_input(actor, data, options=None, lang=None):
+    """(input, run options) of a run to come. Raises InputError when the actor would not take them."""
     data, opts, errors = split_options(actor, data, options, lang)
     _, input_errors = validate_input(actor.input_schema, fill_secrets(actor, data), lang)
     if errors + input_errors:
@@ -42,21 +46,31 @@ def save_task(storage: Storage, name: str, actor_name: str, input=None, options=
     if actor is None:
         from .actors import unknown_actor
         raise TaskError(unknown_actor(actor_name))
-    data, opts = _check(actor, input or {}, options, lang)
+    data, opts = check_input(actor, input or {}, options, lang)
     # a secret is never written to disk: a task run reads it from the field's env variable
     data = {k: v for k, v in data.items() if k not in secret_fields(actor.input_schema)}
-    prev = load_task(storage, name) or {}
+    prev = {}
+    with contextlib.suppress(TaskError):        # a damaged one is replaced
+        prev = load_task(storage, name) or prev
     task = {"name": name, "actId": actor.name, "input": data, "options": opts,
             "createdAt": prev.get("createdAt") or _now(), "modifiedAt": _now()}
-    atomic_write(path, json.dumps(task, ensure_ascii=False, indent=2).encode("utf-8"))
+    atomic_write(path, jsontext.encode(task, indent=2))
     return task
 
 
 def load_task(storage: Storage, name: str):
+    """The task, or None. It has the name of its file, whatever it says itself."""
     path = _path(storage, name)
     if not path.is_file():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        task = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        task = None
+    if not isinstance(task, dict) or not isinstance(task.get("actId"), str) or not all(
+            isinstance(task.get(part) or {}, dict) for part in ("input", "options")):
+        raise TaskError(f"{path} is damaged: it holds no task")
+    return {**task, "name": name}
 
 
 def list_tasks(storage: Storage) -> list:
@@ -65,10 +79,8 @@ def list_tasks(storage: Storage) -> list:
         return []
     out = []
     for p in sorted(folder.glob("*.json")):
-        try:
-            out.append(json.loads(p.read_text(encoding="utf-8")))
-        except ValueError:
-            continue
+        with contextlib.suppress(TaskError, StorageError):      # damaged, no name of a task, or a link out of the storage
+            out.append(load_task(storage, p.stem))
     return out
 
 
@@ -89,7 +101,16 @@ def task_run_args(storage: Storage, name: str, input_override=None, options=None
     if input_override is not None and not isinstance(input_override, dict):
         raise InputError(["input override must be a JSON object"])
     data = dict(task.get("input") or {}, **(input_override or {}))
-    opts = dict(task.get("options") or {}, **{k: v for k, v in (options or {}).items() if v is not None})
+    actor = get_actor(task["actId"])
+    if actor is None:                           # of a file or a package that is not loaded here
+        from .actors import unknown_actor
+        raise TaskError(f"task {name}: {unknown_actor(task['actId'])}")
+    own = actor.input_schema.get("properties", {})
+    # a run option among the input given now is one given now, too
+    given = {k: data.pop(k) for k in RUN_OPTIONS_SCHEMA["properties"] if k in (input_override or {}) and k not in own}
+    opts = dict(task.get("options") or {})
+    for more in (given, options or {}):
+        opts.update({k: v for k, v in more.items() if v is not None})
     return task["actId"], data, opts
 
 

@@ -94,7 +94,26 @@ def test_output_templates_and_cli_view(storage, capsys):
     assert main(["export", rec["id"], "--view", "nope", "--storage", str(storage.root)]) == 2
 
 
+def test_the_command_line_describes_an_actor(capsys, tmp_path):
+    assert main(["actors", "test-shop"]) == 0
+    assert capsys.readouterr().out.splitlines()[2:] == [
+        "Input (* required)", "  bad    boolean, default false", "  badKv  boolean, default false", "",
+        "Items (* in every item)", "  name*   string", "  price*  number or null", "  tags    list of string"]
+    assert main(["actors", "test-shop", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(ACTORS["test-shop"].describe()))
+    assert main(["actors", "--json"]) == 0
+    assert [a["name"] for a in json.loads(capsys.readouterr().out)] == list(ACTORS)
+    assert main(["actors", "test-shp"]) == 2 and "did you mean test-shop?" in capsys.readouterr().err
+    for name in ACTORS:
+        assert main(["actors", name]) == 0 and "Input (* required)" in capsys.readouterr().out
+
+
 def test_ready_actors_declare_item_schemas():
     for name in ("job-postings", "places", "contact-details", "product-catalog", "lead-list"):
-        d = ACTORS[name].describe()
-        assert d["datasetSchema"]["fields"]["required"] and d["datasetSchema"]["views"], name
+        assert ACTORS[name].describe()["datasetSchema"]["views"], name
+
+
+def test_every_ready_actor_says_what_its_items_hold():
+    """What it stores and does not name here fails any test that stores it: conftest.py."""
+    fields = {name: (a.dataset_schema or {}).get("fields", {}) for name, a in ACTORS.items() if name != Shop.name}
+    assert [name for name, f in fields.items() if not (f.get("required") and f.get("properties"))] == ["pipeline"]

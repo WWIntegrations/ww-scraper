@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -33,12 +33,37 @@ jobs:
           WW_SCRAPER_CHROME_ARGS: --no-sandbox
         run: pytest -q
 
+  # People install the wheel, not this checkout: a file that is missing in it passes every test above.
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Install it alone and use it
+        run: |
+          python -m venv "$RUNNER_TEMP/alone"
+          "$RUNNER_TEMP/alone/bin/pip" install dist/*.whl
+          export PATH="$RUNNER_TEMP/alone/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          ww-scraper contract --against "$GITHUB_WORKSPACE/docs/contract/2.0.json"
+          ww-scraper testsite --port 8766 &
+          ww-scraper serve --port 8765 --token for-this-test-only &
+          wait_for() { curl -fsS --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$1"; }
+          wait_for http://127.0.0.1:8766/
+          ww-scraper run seo-audit --allow-loopback --checks '{"minItems": 5}' \
+            --input '{"startUrls": ["http://127.0.0.1:8766/"], "minIntervalSecs": 0}'
+          for file in "" /app.js /app.css; do wait_for "http://127.0.0.1:8765/console$file"; done
+
   # Branch protection requires one check named "test"; this job reports it only when every
-  # Python version above passed (a skipped or cancelled matrix counts as a failure).
+  # Python version above and the wheel passed (a skipped or cancelled job counts as a failure).
   test:
-    needs: tests
+    needs: [tests, wheel]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: All Python versions passed
-        run: test "${{ needs.tests.result }}" = "success"
+      - name: All Python versions and the wheel passed
+        run: test "${{ needs.tests.result }} ${{ needs.wheel.result }}" = "success success"

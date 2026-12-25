@@ -49,4 +49,4 @@ def test_empty_root_fails(tmp_path):
 
 def test_repository_results_all_have_a_date():
     rows, _ = fresh.check(Path(fresh.__file__).resolve().parent, __import__("datetime").date(2026, 12, 12), 10 ** 6)
-    assert len(rows) == 4 and all(r[1] is not None for r in rows)
+    assert len(rows) == 5 and all(r[1] is not None for r in rows)

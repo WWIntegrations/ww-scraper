@@ -1,25 +1,52 @@
 """security-headers: one request per origin, grade the HTTP security headers A-F with
-reasons. Cookie values are never stored, only their names and flags."""
+reasons. Cookie values are never stored, only their names and flags.
+
+A header that is sent twice arrives as one value with a comma, and counts as browsers read it: every
+Content-Security-Policy holds, the first nosniff and Strict-Transport-Security count, and the last
+Referrer-Policy that a browser knows."""
 from __future__ import annotations
 
 import re
 
 from ..actor import MIN_INTERVAL, REDACT, START_URLS, Actor
 from ..compliance import origin_of
+from ..schema import BOOL, INT, STR, STR_OR_NULL, STRS, many, one_of, shape
 
 HSTS_MIN = 15552000  # 180 days
 GRADES = ((90, "A"), (80, "B"), (70, "C"), (60, "D"), (50, "E"), (0, "F"))
 SAFE_REFERRER = {"no-referrer", "same-origin", "strict-origin",
                  "strict-origin-when-cross-origin", "origin", "origin-when-cross-origin"}
+REFERRER = SAFE_REFERRER | {"unsafe-url", "no-referrer-when-downgrade"}
+_ANYONE = {"*", "http:", "https:"}
 
 
-def _csp_directives(csp: str) -> dict:
-    out = {}
-    for part in csp.split(";"):
-        bits = part.strip().split()
-        if bits:
-            out.setdefault(bits[0].lower(), [b.lower() for b in bits[1:]])
+def _policies(csp: str) -> list:
+    """The directives of every policy, {name: values}."""
+    out = []
+    for policy in csp.split(","):
+        found = {}
+        for part in policy.split(";"):
+            bits = part.split()
+            if bits:
+                found.setdefault(bits[0].lower(), [b.lower() for b in bits[1:]])
+        if found:
+            out.append(found)
     return out
+
+
+def _scripts(csp: list) -> list:
+    """What the policies that rule over scripts allow. A script runs when all of them let it."""
+    return [p.get("script-src", p.get("default-src")) for p in csp if "script-src" in p or "default-src" in p]
+
+
+def _inline(sources: list) -> bool:
+    """'unsafe-inline' means nothing beside a nonce, a hash or 'strict-dynamic'."""
+    return "'unsafe-inline'" in sources and not any(
+        s.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-", "'strict-dynamic'")) for s in sources)
+
+
+def _split(value: str) -> list:
+    return [v.strip() for v in value.split(",") if v.strip()]
 
 
 def grade_headers(headers: dict, final_url: str, cookies=None) -> dict:
@@ -51,39 +78,44 @@ def grade_headers(headers: dict, final_url: str, cookies=None) -> dict:
 
     csp = h.get("content-security-policy", "")
     checks["csp"] = csp or None
-    d = _csp_directives(csp) if csp else {}
-    if not csp:
+    policies = _policies(csp)
+    scripts = _scripts(policies)
+    if not policies:
         bad(20, "Content-Security-Policy missing")
+    elif not scripts:
+        bad(5, "CSP has no script-src/default-src")
     else:
-        script = d.get("script-src", d.get("default-src", []))
-        has_nonce = any(s.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-")) for s in script)
-        if "'unsafe-inline'" in script and not has_nonce:
+        if all(map(_inline, scripts)):
             bad(5, "CSP allows 'unsafe-inline' scripts")
-        if "'unsafe-eval'" in script:
+        if all("'unsafe-eval'" in sources for sources in scripts):
             bad(5, "CSP allows 'unsafe-eval'")
-        if not script and "default-src" not in d:
-            bad(5, "CSP has no script-src/default-src")
 
     xfo = h.get("x-frame-options", "").strip().upper()
     checks["xFrameOptions"] = xfo or None
-    checks["frameAncestors"] = " ".join(d.get("frame-ancestors", [])) or None
-    if "frame-ancestors" not in d:
-        if not xfo:
-            bad(10, "no clickjacking protection (X-Frame-Options or CSP frame-ancestors)")
-        elif xfo not in ("DENY", "SAMEORIGIN"):
-            bad(5, f"X-Frame-Options has invalid value {xfo!r}")
+    frames = [p["frame-ancestors"] for p in policies if "frame-ancestors" in p]
+    checks["frameAncestors"] = ", ".join(" ".join(sources) for sources in frames) or None
+    if frames:                              # X-Frame-Options is not looked at then
+        if all(_ANYONE.intersection(sources) for sources in frames):
+            bad(10, "no clickjacking protection (CSP frame-ancestors lets every site in)")
+    elif not xfo:
+        bad(10, "no clickjacking protection (X-Frame-Options or CSP frame-ancestors)")
+    elif not {"DENY", "SAMEORIGIN"}.intersection(_split(xfo)):
+        bad(5, f"X-Frame-Options has invalid value {xfo!r}")
 
     xcto = h.get("x-content-type-options", "").strip().lower()
     checks["xContentTypeOptions"] = xcto or None
-    if xcto != "nosniff":
+    if xcto.partition(",")[0].strip() != "nosniff":
         bad(10, "X-Content-Type-Options: nosniff missing")
 
     rp = h.get("referrer-policy", "").strip().lower()
     checks["referrerPolicy"] = rp or None
+    known = [v for v in _split(rp) if v in REFERRER]
     if not rp:
         bad(5, "Referrer-Policy missing")
-    elif rp.split(",")[-1].strip() not in SAFE_REFERRER:
-        bad(5, f"Referrer-Policy {rp!r} leaks full URLs")
+    elif not known:
+        bad(5, f"Referrer-Policy has invalid value {rp!r}")
+    elif known[-1] not in SAFE_REFERRER:
+        bad(5, f"Referrer-Policy {known[-1]!r} leaks full URLs")
 
     pp = h.get("permissions-policy", "")
     checks["permissionsPolicy"] = pp or None
@@ -134,13 +166,22 @@ class SecurityHeaders(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        # a site that did not answer has only the error
+        "origin url", origin=STR, url=STR, error=STR, finalUrl=STR, status=INT, httpsRedirect=BOOL, score=INT,
+        grade=one_of(*(grade for _, grade in GRADES)), reasons=STRS,
+        checks=shape("https cookies", https=BOOL, cookies=many(shape(
+            "name secure httponly samesite", name=STR, secure=BOOL, httponly=BOOL, samesite=STR_OR_NULL)),
+            **dict.fromkeys(("hsts", "csp", "xFrameOptions", "frameAncestors", "xContentTypeOptions", "referrerPolicy",
+                             "permissionsPolicy", "coop", "corp"), STR_OR_NULL)))}
+
     def run(self, ctx):
         crawler = ctx.crawler()
         firsts = {}
         for u in ctx.input["startUrls"]:
             firsts.setdefault(origin_of(u), u)
-        for origin, url in firsts.items():
-            ctx.check_abort()
+        for origin in ctx.pending(firsts):
+            url = firsts[origin]
             res = crawler.fetch(url, accept_types=None, read_body=False)
             if res.error and not res.status:
                 ctx.record_failure(url, res.error)

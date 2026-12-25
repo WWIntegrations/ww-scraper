@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import datetime
 
-from ..actor import (ACCEPT_LANGUAGE, AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, MIN_INTERVAL, PDF,
+from ..actor import (ACCEPT_LANGUAGE, AUTOSCALE, BROWSER_ACTIONS, CONCURRENCY, EVERY_ADDRESS, MIN_INTERVAL, PDF,
                      REDACT, RENDER, SCREENSHOT, SCREENSHOT_FORMAT, START_URLS, WAIT_FOR, Actor)
-from ..storage import normalize_url
+from ..schema import BOOL, INT, STR, STRS, shape
+from ..usage import USAGE
+
+FILES = {"screenshotKey": STR, "screenshotUrl": STR, "pdfKey": STR, "pdfUrl": STR}
 
 
 def _artifacts(ctx, res) -> dict:
@@ -20,7 +23,15 @@ def _artifacts(ctx, res) -> dict:
     return out
 
 
+def hidden_part(ctx, doc) -> dict:
+    """What the page hides from its visitors, for an item that has the text it shows."""
+    out = {"hiddenText": ctx.redact_text(doc.hidden_text), "hiddenBy": sorted(doc.hidden_by)} if doc.hidden_text else {}
+    return {**out, "shownByScript": True} if doc.shown_by_script else out
+
+
 GLOBS = {"type": "array", "items": {"type": "string"}, "default": []}
+WHOLE_PAGE = {"type": "boolean", "default": False, "description": (
+    "Write the whole page as Markdown, with its menus, comments and customer reviews, not only its main content")}
 
 
 class WebsiteContentCrawler(Actor):
@@ -36,8 +47,10 @@ class WebsiteContentCrawler(Actor):
             "maxDepth": {"type": "integer", "default": 2, "minimum": 0, "maximum": 20},
             "includeGlobs": GLOBS,
             "excludeGlobs": GLOBS,
+            "wholePage": WHOLE_PAGE,
             "maxBytesPerPage": {"type": "integer", "default": 5_000_000, "minimum": 1024,
                                 "maximum": 50_000_000},
+            "everyAddress": EVERY_ADDRESS,
             "minIntervalSecs": MIN_INTERVAL,
             "maxConcurrency": CONCURRENCY,
             "autoscaleConcurrency": AUTOSCALE,
@@ -52,33 +65,28 @@ class WebsiteContentCrawler(Actor):
         },
     }
 
+    dataset_schema = {"fields": shape(
+        "url finalUrl status depth title description lang canonical markdown wordCount usage crawledAt",
+        url=STR, finalUrl=STR, status=INT, depth=INT, title=STR, description=STR, lang=STR, canonical=STR, markdown=STR,
+        wordCount=INT, wholePage=BOOL, hiddenText=STR, hiddenBy=STRS, shownByScript=BOOL, usage=USAGE, crawledAt=STR, **FILES)}
+
     def run(self, ctx):
         inp = ctx.input
         crawler = ctx.crawler(max_bytes=inp["maxBytesPerPage"])
-        stored = set()  # final URLs already saved (redirects can land on a known page)
+        crawler.read_usage = True
 
         def on_page(res, req, doc):
             if res.error or doc is None:
-                if res.error:
-                    ctx.record_failure(req["url"], res.error)
-                elif res.status and res.status >= 400:
-                    # a wrong start URL must not end as a silent, empty success
-                    ctx.record_failure(req["url"], f"HTTP {res.status}")
+                if res.failure:
+                    ctx.record_failure(req["url"], res.failure)
                 return
-            xrt = res.headers.get("x-robots-tag", "").lower()
-            if doc.noindex or "noindex" in xrt or "none" in xrt:
-                ctx.log.info(f"noindex, content not stored: {res.final_url}")
-                return
-            final = normalize_url(res.final_url or req["url"])
-            if final in stored:
-                return
-            stored.add(final)
             if doc.word_count == 0:
                 # an empty 200 page is almost always a script-built page: say so, do not
                 # let it pass as content
                 crawler._inc("emptyPages")
-                hint = "" if getattr(res, "rendered", False) else "; try render:true"
-                ctx.log.warning(f"no text on {res.final_url} (page built by scripts?{hint})")
+                hint = ("all of it is hidden: see hiddenText" if doc.hidden_text else "page built by scripts?"
+                        + ("" if res.rendered else "; try render:true"))
+                ctx.log.warning(f"no text on {res.final_url} ({hint})")
             ctx.push_data({
                 "url": req["url"],
                 "finalUrl": res.final_url,
@@ -90,10 +98,14 @@ class WebsiteContentCrawler(Actor):
                 "canonical": doc.canonical,
                 "markdown": ctx.redact_text(doc.markdown),
                 "wordCount": doc.word_count,
+                "usage": res.usage.to_dict() if res.usage is not None else None,
                 "crawledAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                **({"wholePage": True} if inp["wholePage"] else {}),
+                **hidden_part(ctx, doc),
                 **_artifacts(ctx, res),
             })
 
         crawler.crawl(inp["startUrls"], on_page, max_pages=inp["maxPages"],
                       max_depth=inp["maxDepth"], include=inp["includeGlobs"] or None,
-                      exclude=inp["excludeGlobs"] or None)
+                      exclude=inp["excludeGlobs"] or None,
+                      parse=lambda res: res.page(hidden=True, whole=inp["wholePage"]))

@@ -1,6 +1,8 @@
 """RFC 9309 robots.txt rules: groups, wildcards, longest match, linear matching."""
 import time
 
+import pytest
+
 from ww_scraper.robots import RobotsRules, pattern_matches, product_token
 
 UA = "ww-scraper/0.3.0 (+https://example.org) python-requests"
@@ -84,7 +86,42 @@ def test_bad_crawl_delay_is_ignored():
 def test_matching_is_linear_on_hostile_patterns():
     pattern = "/" + "*a" * 2000
     path = "/" + "a" * 20000 + "b"
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     assert pattern_matches(pattern, path)
     assert not pattern_matches(pattern + "c$", path)
-    assert time.perf_counter() - t0 < 1.0
+    assert time.process_time() - t0 < 1.0
+
+
+@pytest.mark.parametrize("path", [
+    "/private/x", "/%70rivate/x", "//private/x", "/%2fprivate/x", "/private%2fx", "/%5cprivate%5cx", "/./private", "/%2e/private",
+    "/a/../private/x", "/a/%2e%2e/private/x", "/a/..%2fprivate/x", "/a/..;/private/x", "/a/..;x=1/private/x",
+    "/x$", "/x%24", "/a*b", "/a%2Ab"])
+def test_a_path_is_asked_about_as_written_and_as_a_server_reads_it(path):
+    r = rules("User-agent: *\nDisallow: /private\nDisallow: /x%24\nDisallow: /a%2Ab")
+    assert not r.can_fetch(UA, "https://a.test" + path)
+
+
+@pytest.mark.parametrize("path", ["/a/private", "/x", "/aXb", "/q?next=/private/x", "/q?u=..%2fprivate", "/a%252f..%252fprivate"])
+def test_a_path_that_only_looks_like_it_is_not_refused(path):
+    assert rules("User-agent: *\nDisallow: /private\nDisallow: /x%24\nDisallow: /a%2Ab").can_fetch(UA, "https://a.test" + path)
+
+
+@pytest.mark.parametrize("name", ["ww-scraper/2.0", "ww-scraper *", "WW-Scraper", UA])
+def test_the_name_of_a_crawler_may_come_with_more(name):
+    r = rules(f"User-agent: {name}\nDisallow: /private\n\nUser-agent: *\nAllow: /")
+    assert not r.can_fetch(UA, "https://a.test/private") and r.can_fetch(UA, "https://a.test/open")
+
+
+def test_every_rule_of_a_long_file_counts():
+    many = "User-agent: *\n" + "".join(f"Disallow: /p{i}\n" for i in range(20_000)) + "\n" * 40_000 + "Disallow: /last"
+    r = rules(many)
+    assert not r.can_fetch(UA, "https://a.test/p19999") and not r.can_fetch(UA, "https://a.test/last")
+    assert r.can_fetch(UA, "https://a.test/open")
+
+
+@pytest.mark.parametrize("text", [
+    "\ufeffUser-agent: *\nDisallow: /private", "User-agent *\nDisallow /private", "User-agent: *\nDissallow: /private",
+    "useragent: *\nDisallow: https://a.test/private", "User-agent: *\rDisallow:\t/private\r"])
+def test_a_line_is_read_the_way_its_owner_meant_it(text):
+    r = rules(text)
+    assert not r.can_fetch(UA, "https://a.test/private/x") and r.can_fetch(UA, "https://a.test/open")
